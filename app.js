@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v5';
+const APP_VERSION = '2027-01-01 · v6';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -64,6 +64,7 @@ const saveCfg = () => store.set(me + '.cfg', cfg);
 const num = (v, a, b) => { const n = typeof v === 'number' ? v : NaN; return n >= a && n <= b ? n : null; };
 const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 function cleanItem(id, r) {
+  if (r && typeof r === 'object' && id.startsWith('cam:')) return ViaJacobi.cleanItem(id, r);
   if (!r || typeof r !== 'object' || !/^(st|run|tcf|err|str):[\w-]{1,60}$/.test(id)) return null;
   const o = { id, updated: num(r.updated, 0, 9e15) || 0 };
   if (r.deleted === true) { o.deleted = true; return o; }
@@ -180,6 +181,7 @@ const TABS = [
   ['semanas', 'Semanas', '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>'],
   ['registrar', 'Registrar', '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'],
   ['progreso', 'Progreso', '<path d="M4 19V5M4 19h16M8 14l4-4 3 2 5-6"/>'],
+  ['viajacobi', 'ViaJacobi', '<path d="M12 20 4.5 12.5a8 8 0 0 1 15 0zM12 20V6M12 20 8 7M12 20l4-13M9 20h6"/>'],
   ['ajustes', 'Ajustes', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>']
 ];
 let toastT;
@@ -273,7 +275,7 @@ function viewHoy() {
     if (plans.length && n) h += `<div class="card"><h3>Lo próximo</h3>${n}</div>`;
   }
   if (late.length) h += `<h2>Sin marcar de días anteriores</h2><div class="card">${late.map(s => sessionRow(s, me, cap(fShort(state(me, s).date)))).join('')}</div>`;
-  return h;
+  return h + ViaJacobi.today14();
 }
 function nextHtml(plans = PLAN_IDS) {
   return plans.map(p => SESSIONS.filter(s => s.plan === p && !s.optional && state(me, s).date > today() && state(me, s).status === 'pending').sort(order(me))[0])
@@ -558,7 +560,7 @@ function viewAjustes() {
     : `<p class="small soft" style="margin:6px 0 12px">Con tu propia cuenta de GitHub y un token que solo tenga el permiso «gist». Se queda en este dispositivo.</p>
       <div class="f"><label for="tok">Tu token</label>${inp('tok', '', 'type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ghp_…"')}</div><p class="err" id="tok-err" role="alert">${esc(syncMsg)}</p><button class="btn main" data-act="savetoken">Guardar y sincronizar</button>`}</div>
   <div class="card"><h3>Compartir con ${PEOPLE[other]}</h3>
-    <p class="small soft" style="margin:6px 0 12px">Tu app publica solo fechas, estados y números. No incluye notas ni reglas de errores. Quien tenga el enlace puede leerlo, así que pásaselo solo a ${PEOPLE[other]}.</p>
+    <p class="small soft" style="margin:6px 0 12px">Tu app publica solo fechas, estados y números. No incluye las notas de entrenos ni las reglas de errores. El plan de ViaJacobi es común y sí se comparte entero, con sus notas. Quien tenga el enlace puede leerlo, así que pásaselo solo a ${PEOPLE[other]}.</p>
     ${link ? `<p class="small"><code>${esc(link)}</code></p><button class="btn" data-act="sharelink">Enviar mi enlace a ${PEOPLE[other]}</button>` : '<p class="small"><b>Tu enlace aparecerá aquí tras la primera sincronización.</b></p>'}
     <button class="btn" data-act="pulse" aria-pressed="${cfg.sharePulse}">${cfg.sharePulse ? '✓ Comparto también el pulso' : 'Compartir también el pulso'}</button>
     <div class="f" style="margin-top:16px"><label for="pgist">Enlace de ${PEOPLE[other]}</label>${inp('pgist', cfg.partnerGist ? 'https://gist.github.com/' + cfg.partnerGist : '', 'type="url" autocapitalize="off" autocorrect="off" placeholder="https://gist.github.com/…"')}</div><p class="err" id="pg-err" role="alert"></p>
@@ -627,6 +629,9 @@ async function readPartner() {
   if (who !== me) return;
   partner = { items: cleanItems(d.items), when: Date.now() };
   store.set(me + '.partner', partner);
+  /* El plan de ViaJacobi es común: los cambios de la otra persona entran en el mío */
+  const cam = {}; Object.keys(partner.items).forEach(k => { if (k.startsWith('cam:') && (!items[k] || partner.items[k].updated > items[k].updated)) cam[k] = partner.items[k]; });
+  if (Object.keys(cam).length) { items = merge(items, cam); store.set(me + '.items', items); if (token()) again = true; }
 }
 let syncT, again = false;
 function queueSync() { if (!token()) return; clearTimeout(syncT); syncT = setTimeout(() => sync(), 3000); }
@@ -712,7 +717,8 @@ function render() {
   $('#tabs').hidden = false;
   const dot = dueToday().length > 0;
   $('#tabs').innerHTML = TABS.map(t => `<button data-act="tab" data-t="${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${SVG(t[2])}${t[1]}${t[0] === 'hoy' && dot ? '<span class="dot" role="img" aria-label="Hay sesiones pendientes hoy"></span>' : ''}</button>`).join('');
-  $('#main').innerHTML = { hoy: viewHoy, semanas: viewSemanas, registrar: viewRegistrar, progreso: viewProgreso, ajustes: viewAjustes }[tab]();
+  $('#main').innerHTML = { hoy: viewHoy, semanas: viewSemanas, registrar: viewRegistrar, progreso: viewProgreso, viajacobi: ViaJacobi.view, ajustes: viewAjustes }[tab]();
+  if (tab === 'viajacobi') ViaJacobi.mount();
 }
 /* Para refrescos en segundo plano: no pisa lo que se está escribiendo ni cierra desplegables */
 function softRender() {
@@ -725,7 +731,7 @@ const confirmSheet = (title, text, btn, act) => openSheet(title, `<p>${esc(text)
 
 const ACT = {
   tab(b) { tab = b.dataset.t; if (tab === 'semanas') week = null; viewWho = null; allOf = {}; render(); scrollTo(0, 0); },
-  close() { const k = form && form.kind === 'str'; closeSheet(); if (k) render(); },
+  close() { if (ViaJacobi.close()) return; const k = form && form.kind === 'str'; closeSheet(); if (k) render(); },
   tick(b) { const k = b.dataset.k; form.done[k] = !form.done[k]; b.setAttribute('aria-pressed', form.done[k]); strCount(); saveStr(); },
   finish() { if (!saveStr()) return; const s = form.s; setState(s, { status: 'done' }); closeSheet(); render(); toast('Sesión guardada'); },
   newstr() {
@@ -779,8 +785,8 @@ const ACT = {
   import() { $('#file').click(); }, update: checkUpdate
 };
 document.addEventListener('click', e => {
-  if (e.target.id === 'sheet') return form ? null : closeSheet();
-  const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b);
+  if (e.target.id === 'sheet') return form ? null : ACT.close();
+  const b = e.target.closest('[data-act]'); if (b && b.dataset.act.startsWith('v-')) return ViaJacobi.act[b.dataset.act.slice(2)](b); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b);
 });
 document.addEventListener('input', e => { if (form && form.kind === 'run' && $('#sheet').contains(e.target)) calc(); });
 document.addEventListener('change', e => {

@@ -2,8 +2,8 @@
    Subir el número en cada entrega. El prefijo evita tocar las cachés de otras apps vuestras en el mismo github.io. */
 const PREFIX = 'lafoulee-app-v';
 const OLD = 'doblemeta-app-v'; // nombre anterior de la app
-const CACHE = PREFIX + '5';
-const FILES = ['./', 'index.html', 'styles.css', 'data.js', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = PREFIX + '6';
+const FILES = ['./', 'index.html', 'styles.css', 'data.js', 'viajacobi.js', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

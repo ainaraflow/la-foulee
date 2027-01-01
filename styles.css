@@ -131,3 +131,46 @@ code{background:var(--field);border-radius:6px;padding:1px 5px;font-size:13px;ov
 .f .ex select.load{width:108px;font-size:16px;padding-left:10px;padding-right:26px;background-position:calc(100% - 15px) 21px,calc(100% - 9px) 21px}
 .tick{flex:none;width:48px;height:48px;border-radius:50%;border:2.5px solid var(--str);background:#fff;color:transparent;font-size:22px;font-weight:800;line-height:1}
 .tick[aria-pressed=true]{background:var(--str);color:#fff}
+
+/* ViaJacobi: señales amarillas de los senderos */
+.cam{--sign:#FFD21F;--green:#1F6B4A;--red:#A92B1A;--c:#1F6B4A}
+.cam .lead{color:var(--soft);margin-bottom:14px}
+.cam .soft{color:var(--soft)}
+.cam .small{font-size:14px}
+.cam .warn{color:var(--red)!important;font-weight:600}
+.cam .map{position:relative;height:300px;border-radius:18px;overflow:hidden;background:#DCE5DF;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.cam .map.small{height:230px}
+.cam .map img{position:absolute;width:256px;height:256px;max-width:none}
+.cam .map>svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.cam .map text{font:700 12.5px system-ui,-apple-system,sans-serif;fill:#16211E;stroke:#fff;stroke-width:3.5px;paint-order:stroke}
+.cam .zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.cam .zoom button{width:44px;height:44px;border:0;border-radius:12px;background:#fff;font-size:24px;line-height:1}
+.cam .attr{position:absolute;left:0;bottom:0;background:rgba(255,255,255,.85);font-size:11px;padding:2px 7px}
+.cam .facts{display:flex;gap:8px;margin:12px 0}
+.cam .facts>div{flex:1;background:#fff;border-radius:12px;padding:9px 10px;font-size:14px;line-height:1.25}
+.cam .facts b{font:800 19px/1.2 var(--round);display:block}
+.cam .cbar{height:12px;border-radius:6px;background:#CFDAD3;overflow:hidden}
+.cam .cbar i{display:block;height:100%;background:var(--green)}
+.cam .sign{display:flex;align-items:center;gap:14px;width:calc(100% - 2px);text-align:left;border:0;background:var(--sign);padding:13px 34px 13px 14px;margin:0 0 10px;min-height:76px;border-radius:8px 0 0 8px;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%)}
+.cam .sign .no{flex:none;width:38px;text-align:center;font:800 26px/1 var(--round)}
+.cam .sign .txt,.cam .item .txt{flex:1;min-width:0}
+.cam .sign b{display:block;font:800 17px/1.2 var(--round);margin-bottom:2px}
+.cam .sign .txt span{display:block;font-size:14px;line-height:1.35}
+.cam .sign.is-done{background:#BFE0CE}
+.cam .under{font-size:14px;color:var(--red);font-weight:600;margin:-4px 0 14px 14px}
+.cam .cdot{flex:none;width:36px;height:36px;border-radius:50%;background:var(--sign);display:grid;place-items:center;font:800 14px/1 var(--round)}
+.cam .cdot.on{background:var(--green);color:#fff}
+.cam .post{display:flex;flex-direction:column;gap:6px;font:800 20px/1.2 var(--round)}
+.cam .post span{background:var(--sign);padding:10px 30px 10px 14px;border-radius:6px 0 0 6px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%)}
+.cam .leg{padding:9px 0;border-top:1px solid var(--line)}
+.cam .leg:first-child,.cam .lab+.leg{border-top:0;padding-top:0}
+.cam .leg b,.cam .leg span,.cam .leg a{display:block}
+.cam .leg span{color:var(--soft);font-size:15px}
+.cam .leg a{padding:8px 0;font-size:15px}
+.cam .line{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid var(--line)}
+.cam .line:first-child{border-top:0}
+.cam .line b{text-align:right}
+.cam .line.total{font-size:18px}
+.cam .item .txt span{display:block;color:var(--soft);font-size:14px}.cam .item .txt .warn{color:var(--red)}
+.cam .btn{margin:0 0 10px}.cam .btn+.btn{margin-top:0}.cam .row{align-items:flex-end}.cam .f{margin-bottom:12px}.cam .lab{margin:10px 0 6px}.cam .note{margin:0 0 12px}
+#tabs button{font-size:11px}
