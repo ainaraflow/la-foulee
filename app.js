@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v6';
+const APP_VERSION = '2027-01-01 · v7';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -65,6 +65,7 @@ const num = (v, a, b) => { const n = typeof v === 'number' ? v : NaN; return n >
 const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 function cleanItem(id, r) {
   if (r && typeof r === 'object' && id.startsWith('cam:')) return ViaJacobi.cleanItem(id, r);
+  if (r && typeof r === 'object' && /^(men|bio|body):/.test(id)) return Menu.cleanItem(id, r);
   if (!r || typeof r !== 'object' || !/^(st|run|tcf|err|str):[\w-]{1,60}$/.test(id)) return null;
   const o = { id, updated: num(r.updated, 0, 9e15) || 0 };
   if (r.deleted === true) { o.deleted = true; return o; }
@@ -181,8 +182,8 @@ const TABS = [
   ['semanas', 'Semanas', '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>'],
   ['registrar', 'Registrar', '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'],
   ['progreso', 'Progreso', '<path d="M4 19V5M4 19h16M8 14l4-4 3 2 5-6"/>'],
-  ['viajacobi', 'ViaJacobi', '<path d="M12 20 4.5 12.5a8 8 0 0 1 15 0zM12 20V6M12 20 8 7M12 20l4-13M9 20h6"/>'],
-  ['ajustes', 'Ajustes', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>']
+  ['menu', 'Menú', '<path d="M7 3v7a2.5 2.5 0 0 1-5 0V3M4.5 3v18M17 21V3c-3 1-4.500 4-4.500 8H17"/>'],
+  ['viajacobi', 'ViaJacobi', '<path d="M12 20 4.5 12.5a8 8 0 0 1 15 0zM12 20V6M12 20 8 7M12 20l4-13M9 20h6"/>']
 ];
 let toastT;
 function toast(t) { const el = $('#toast'); el.innerHTML = `<span>${esc(t)}</span>`; clearTimeout(toastT); toastT = setTimeout(() => { el.innerHTML = ''; }, 2600); }
@@ -274,6 +275,7 @@ function viewHoy() {
     const plans = PLAN_IDS.filter(p => !day.some(s => s.plan === p)), n = nextHtml(plans);
     if (plans.length && n) h += `<div class="card"><h3>Lo próximo</h3>${n}</div>`;
   }
+  h += Menu.todayHtml();
   if (late.length) h += `<h2>Sin marcar de días anteriores</h2><div class="card">${late.map(s => sessionRow(s, me, cap(fShort(state(me, s).date)))).join('')}</div>`;
   return h + ViaJacobi.today14();
 }
@@ -311,7 +313,7 @@ function viewRegistrar() {
   };
   const row = (i, cls, t, sub) => `<button class="item ${cls}" data-act="edit" data-id="${i.id}"><span class="txt"><b>${esc(t)}</b><span class="sub">${esc(sub)}</span></span><span class="soft" aria-hidden="true">Editar</span></button>`;
   return `<h1>Registrar</h1><p class="soft">Lo que apuntas aquí es tuyo, ${PEOPLE[me]}. Lo de ${PEOPLE[other]} está en Progreso.</p>
-    <button class="btn main tcf" data-act="newtcf">Puntuación TCF</button><button class="btn main tcf" data-act="newerr">Error TCF</button><button class="btn main run" data-act="newrun">Carrera u otra actividad</button><button class="btn main str" data-act="newstr">Sesión de fuerza</button>`
+    <button class="btn main tcf" data-act="newtcf">Puntuación TCF</button><button class="btn main tcf" data-act="newerr">Error TCF</button><button class="btn main run" data-act="newrun">Carrera u otra actividad</button><button class="btn main str" data-act="newstr">Sesión de fuerza</button><button class="btn main men" data-act="m-body">Peso y medidas</button>`
     + sec('run', 'Mis carreras', list(me, 'run').map(r => row(r, 'run', `${cap(fShort(r.date))}: ${r.session ? byId[r.session].title : r.type}`, runText(r) || r.type)), 'Aún no hay ninguna. Regístrala desde la sesión de hoy o con el botón de arriba.')
     + sec('str', 'Mi fuerza', list(me, 'str').map(r => row(r, 'str', `${cap(fShort(r.date))}: ${byId[r.session].title}`, strText(r))), 'Abre la sesión del día y marca cada ejercicio según lo haces.')
     + sec('tcf', 'Mis puntuaciones TCF', list(me, 'tcf').map(r => row(r, 'tcf', `${cap(fShort(r.date))}: ${r.session && byId[r.session].id !== 'tcf-examen' && r.type === 'Serie de práctica' ? byId[r.session].title : r.type}`, tcfText(r) + (r.note ? `. ${r.note}` : ''))), 'La primera será el diagnóstico del lunes 4 de enero.')
@@ -486,8 +488,9 @@ function lineChart({ series, from, to, yMin, yMax, ticks, fmt, invert, band, ref
   if (band) { const a = Y(band[0]), b = Y(band[1]); g += `<rect x="${L}" y="${Math.min(a, b)}" width="${W - L - R}" height="${Math.max(3, Math.abs(a - b))}" fill="#BFE5CF"/>`; }
   ticks.forEach(v => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E1E7F0"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`; });
   refs.forEach(r => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(r[0])}" y2="${Y(r[0])}" stroke="#16213A" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W - R + 5}" y="${Y(r[0]) + 4}" style="fill:#16213A;font-weight:700">${r[1]}</text>`; });
-  ['2027-01-01', '2027-02-01', '2027-03-01'].filter(d => d >= monday(from) && d <= to).forEach(d => { g += `<text x="${X(d)}" y="${H - 6}">1 ${MESES[parse(d).getMonth()].slice(0, 3)}</text>`; });
-  g += `<line x1="${X(goal)}" x2="${X(goal)}" y1="${T}" y2="${H - B}" stroke="#16213A" stroke-width="2"/>`;
+  const months = []; for (let d = from.slice(0, 8) + '01'; d <= to; d = addDays(d, 32).slice(0, 8) + '01') if (d >= monday(from)) months.push(d);
+  months.filter((d, i) => i % Math.ceil(months.length / 5) === 0).forEach(d => { g += `<text x="${X(d)}" y="${H - 6}">1 ${MESES[parse(d).getMonth()].slice(0, 3)}</text>`; });
+  if (goal) g += `<line x1="${X(goal)}" x2="${X(goal)}" y1="${T}" y2="${H - B}" stroke="#16213A" stroke-width="2"/>`;
   series.forEach(s => { if (s.pts.length > 1) g += `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" points="${s.pts.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}"/>`; });
   series.forEach(s => s.pts.forEach(p => { g += `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="5" fill="${s.color}" stroke="#fff" stroke-width="2"/>`; }));
   /* zona táctil por fecha: al tocar sale todo lo de ese día */
@@ -560,7 +563,7 @@ function viewAjustes() {
     : `<p class="small soft" style="margin:6px 0 12px">Con tu propia cuenta de GitHub y un token que solo tenga el permiso «gist». Se queda en este dispositivo.</p>
       <div class="f"><label for="tok">Tu token</label>${inp('tok', '', 'type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ghp_…"')}</div><p class="err" id="tok-err" role="alert">${esc(syncMsg)}</p><button class="btn main" data-act="savetoken">Guardar y sincronizar</button>`}</div>
   <div class="card"><h3>Compartir con ${PEOPLE[other]}</h3>
-    <p class="small soft" style="margin:6px 0 12px">Tu app publica solo fechas, estados y números. No incluye las notas de entrenos ni las reglas de errores. El plan de ViaJacobi es común y sí se comparte entero, con sus notas. Quien tenga el enlace puede leerlo, así que pásaselo solo a ${PEOPLE[other]}.</p>
+    <p class="small soft" style="margin:6px 0 12px">Tu app publica solo fechas, estados y números. No incluye las notas de entrenos ni las reglas de errores. El plan de ViaJacobi es común y sí se comparte entero, con sus notas. Del menú se comparten los platos y la compra, nunca tu peso, tus medidas ni tus datos. Quien tenga el enlace puede leerlo, así que pásaselo solo a ${PEOPLE[other]}.</p>
     ${link ? `<p class="small"><code>${esc(link)}</code></p><button class="btn" data-act="sharelink">Enviar mi enlace a ${PEOPLE[other]}</button>` : '<p class="small"><b>Tu enlace aparecerá aquí tras la primera sincronización.</b></p>'}
     <button class="btn" data-act="pulse" aria-pressed="${cfg.sharePulse}">${cfg.sharePulse ? '✓ Comparto también el pulso' : 'Compartir también el pulso'}</button>
     <div class="f" style="margin-top:16px"><label for="pgist">Enlace de ${PEOPLE[other]}</label>${inp('pgist', cfg.partnerGist ? 'https://gist.github.com/' + cfg.partnerGist : '', 'type="url" autocapitalize="off" autocorrect="off" placeholder="https://gist.github.com/…"')}</div><p class="err" id="pg-err" role="alert"></p>
@@ -616,7 +619,7 @@ async function writeGist(key, g, name, desc, data) {
 const sameItems = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => b[x] && JSON.stringify(a[x]) === JSON.stringify(b[x])); };
 function shareItems() {
   const out = {};
-  Object.values(items).forEach(i => { if (i.deleted) return; const o = Object.assign({}, i); delete o.note; delete o.rule; if (!cfg.sharePulse) delete o.pulse; out[i.id] = o; });
+  Object.values(items).forEach(i => { if (i.deleted || /^(bio|body):/.test(i.id)) return; const o = Object.assign({}, i); delete o.note; delete o.rule; if (!cfg.sharePulse) delete o.pulse; out[i.id] = o; });
   return cleanItems(out);
 }
 async function readPartner() {
@@ -629,8 +632,8 @@ async function readPartner() {
   if (who !== me) return;
   partner = { items: cleanItems(d.items), when: Date.now() };
   store.set(me + '.partner', partner);
-  /* El plan de ViaJacobi es común: los cambios de la otra persona entran en el mío */
-  const cam = {}; Object.keys(partner.items).forEach(k => { if (k.startsWith('cam:') && (!items[k] || partner.items[k].updated > items[k].updated)) cam[k] = partner.items[k]; });
+  /* ViaJacobi y los platos del menú son comunes: los cambios de la otra persona entran en el mío */
+  const cam = {}; Object.keys(partner.items).forEach(k => { if (/^(cam|men):/.test(k) && (!items[k] || partner.items[k].updated > items[k].updated)) cam[k] = partner.items[k]; });
   if (Object.keys(cam).length) { items = merge(items, cam); store.set(me + '.items', items); if (token()) again = true; }
 }
 let syncT, again = false;
@@ -717,7 +720,7 @@ function render() {
   $('#tabs').hidden = false;
   const dot = dueToday().length > 0;
   $('#tabs').innerHTML = TABS.map(t => `<button data-act="tab" data-t="${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${SVG(t[2])}${t[1]}${t[0] === 'hoy' && dot ? '<span class="dot" role="img" aria-label="Hay sesiones pendientes hoy"></span>' : ''}</button>`).join('');
-  $('#main').innerHTML = { hoy: viewHoy, semanas: viewSemanas, registrar: viewRegistrar, progreso: viewProgreso, viajacobi: ViaJacobi.view, ajustes: viewAjustes }[tab]();
+  $('#main').innerHTML = `<div class="topbar"><span>La Foulée</span><button data-act="tab" data-t="ajustes" ${tab === 'ajustes' ? 'aria-current="page"' : ''}>${SVG('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')}Ajustes</button></div>` + { hoy: viewHoy, semanas: viewSemanas, registrar: viewRegistrar, progreso: viewProgreso, menu: Menu.view, viajacobi: ViaJacobi.view, ajustes: viewAjustes }[tab]();
   if (tab === 'viajacobi') ViaJacobi.mount();
 }
 /* Para refrescos en segundo plano: no pisa lo que se está escribiendo ni cierra desplegables */
@@ -730,7 +733,7 @@ function softRender() {
 const confirmSheet = (title, text, btn, act) => openSheet(title, `<p>${esc(text)}</p><button class="btn main" data-act="${act}">${esc(btn)}</button><button class="btn" data-act="close">Cancelar</button>`);
 
 const ACT = {
-  tab(b) { tab = b.dataset.t; if (tab === 'semanas') week = null; viewWho = null; allOf = {}; render(); scrollTo(0, 0); },
+  tab(b) { tab = b.dataset.t; if (tab === 'semanas') week = null; viewWho = null; allOf = {}; Menu.reset(); render(); scrollTo(0, 0); },
   close() { if (ViaJacobi.close()) return; const k = form && form.kind === 'str'; closeSheet(); if (k) render(); },
   tick(b) { const k = b.dataset.k; form.done[k] = !form.done[k]; b.setAttribute('aria-pressed', form.done[k]); strCount(); saveStr(); },
   finish() { if (!saveStr()) return; const s = form.s; setState(s, { status: 'done' }); closeSheet(); render(); toast('Sesión guardada'); },
@@ -786,7 +789,7 @@ const ACT = {
 };
 document.addEventListener('click', e => {
   if (e.target.id === 'sheet') return form ? null : ACT.close();
-  const b = e.target.closest('[data-act]'); if (b && b.dataset.act.startsWith('v-')) return ViaJacobi.act[b.dataset.act.slice(2)](b); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b);
+  const b = e.target.closest('[data-act]'); if (b && b.dataset.act.startsWith('v-')) return ViaJacobi.act[b.dataset.act.slice(2)](b); if (b && b.dataset.act.startsWith('m-')) return Menu.act[b.dataset.act.slice(2)](b); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b);
 });
 document.addEventListener('input', e => { if (form && form.kind === 'run' && $('#sheet').contains(e.target)) calc(); });
 document.addEventListener('change', e => {

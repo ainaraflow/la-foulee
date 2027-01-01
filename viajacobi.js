@@ -250,5 +250,7 @@ document.addEventListener('change', e => {
 addEventListener('resize', () => { const el = document.querySelector('#sheet .map') || document.querySelector('#main .map'); if (el && el.clientWidth) drawMap(el, el._hot); });
 /* Validación de un elemento guardado o recibido */
 function cleanItem(id, r) { const k = id.slice(4); if (!KEY.test(k) || !(r.updated >= 0 && r.updated < 9e15)) return null; const v = cleanVal(k, r.v === undefined ? null : r.v); return v === undefined ? null : { id, updated: r.updated, v }; }
-return { view, mount, today14, close, act, cleanItem };
+/* Etapa prevista para una fecha: la usa el menú */
+function dayOn(d) { for (const t of trips()) { const i = t.date ? diff(t.date, d) : -1; if (i >= 0 && i < t.days.length) return t.days[i]; } return null; }
+return { view, mount, today14, close, act, cleanItem, dayOn };
 })();

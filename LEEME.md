@@ -1,6 +1,6 @@
 # La Foulée: puesta en marcha
 
-Versión que debe aparecer en Ajustes: **2027-01-01 · v6**
+Versión que debe aparecer en Ajustes: **2027-01-01 · v7**
 
 ## A. Publicar la app (solo Ainara, desde el ordenador)
 
@@ -45,6 +45,8 @@ La app crea dos gists «secretos» en tu cuenta: uno con todos tus datos y otro 
 A partir de ahí se actualiza al abrir la app. Se comparten fechas, estados, puntuaciones, ritmos, pesos de fuerza, sensaciones y las causas de error. No se comparten las notas ni las reglas de errores, y el pulso solo si cada uno lo activa.
 
 **ViaJacobi** usa esos mismos enlaces, pero es un plan común: las fechas, notas, precios y etapas que cambie uno le llegan al otro. Si los dos cambiáis lo mismo, queda lo último.
+
+**Menú:** los platos y la lista de la compra también son comunes. El peso, las medidas y los datos personales solo van a la copia privada de cada uno, nunca al enlace compartido.
 
 ## E. Recordatorio diario
 
