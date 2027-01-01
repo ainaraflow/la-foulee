@@ -1,6 +1,6 @@
 # La Foulée: puesta en marcha
 
-Versión que debe aparecer en Ajustes: **2027-01-01 · v10**
+Versión que debe aparecer en Ajustes: **2027-01-01 · v11**
 
 ## A. Publicar la app (solo Ainara, desde el ordenador)
 

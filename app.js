@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v10';
+const APP_VERSION = '2027-01-01 · v11';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -220,8 +220,8 @@ function sessionCard(s) {
     if (TCF_NOTEBOOK.includes(s.id)) body += `<button class="btn" data-act="notebook">Abrir mi cuaderno de errores</button>`;
     if (s.event) body += rulesHtml(true);
   } else if (s.plan === 'str') {
-    const q = ROUTINES[s.routine], li = e => `<li><b>${esc(e[1])}</b><br><span class="soft">${esc(e[3])}</span></li>`;
-    body += `<ol class="steps">${q.main.map(li).join('')}</ol>${q.core.length ? `<p class="lab">Para terminar, core</p><ol class="steps">${q.core.map(li).join('')}</ol>` : ''}${q.finisher ? `<p class="soft"><b>${esc(q.finisher[1])}:</b> ${esc(q.finisher[3])} de ${esc(q.finisher[4])}</p>` : ''}`;
+    const q = ROUTINES[s.routine], li = e => `<li><b>${esc(e[1])}</b><br><span class="soft">${esc(e[3])}</span>${Dibujos.svg(e[0], esc(e[1]))}</li>`;
+    body += `<ol class="steps">${q.main.map(li).join('')}</ol>${q.core.length ? `<p class="lab">Para terminar, core</p><ol class="steps">${q.core.map(li).join('')}</ol>` : ''}${q.finisher ? `<p class="soft"><b>${esc(q.finisher[1])}:</b> ${esc(q.finisher[3])} de ${esc(q.finisher[4])}</p>${Dibujos.svg(q.finisher[0], esc(q.finisher[1]))}` : ''}`;
     if (s.moveNote) body += `<div class="note">${esc(s.moveNote)}</div>`;
   } else {
     if (s.pace) body += `<div class="pace num">${esc(s.pace)}</div><div class="small soft">${!s.target ? 'Por esfuerzo, sin ritmo objetivo' : s.scope === 'series' ? 'Ritmo de las series, no del total' : s.pace.includes('→') ? 'Ritmo de inicio y ritmo final' : 'Ritmo medio de la sesión'}</div>`;
@@ -400,7 +400,7 @@ function formStr(s, r) {
     const c = r && r.ex[e[0]] || {}, last = lastLoad(e[0], form.id, date); form.done[e[0]] = !!c.d;
     const load = e[5] === 'kg' ? `<div class="unit load">${inp('w-' + e[0], c.w ? fNum(c.w) : '', `type="text" inputmode="decimal" aria-label="Peso en ${esc(e[1])}"`)}<span>kg</span></div>`
       : e[5] === 'goma' ? `<select id="b-${e[0]}" class="load" aria-label="Goma en ${esc(e[1])}"><option value="">Goma</option>${BANDS.map(b => `<option ${b === (c.b || (c.d ? '' : last && last.b || e[6])) ? 'selected' : ''}>${b}</option>`).join('')}</select>` : '';
-    return `<div class="ex"><button class="tick" data-act="tick" data-k="${e[0]}" aria-pressed="${!!c.d}" aria-label="${esc(e[1])} hecho">✓</button><div class="txt"><b>${esc(e[1])}</b><div class="num">${esc(e[3])}</div>${e[4] ? `<div class="small soft">${esc(e[4])}</div>` : ''}<div class="small soft"><i lang="en">${esc(e[2])}</i>${last ? `. Última vez: ${last.w ? kg(last.w) : 'goma ' + last.b.toLowerCase()}` : ''}</div></div>${load}</div>`;
+    return `<div class="ex"><button class="tick" data-act="tick" data-k="${e[0]}" aria-pressed="${!!c.d}" aria-label="${esc(e[1])} hecho">✓</button><div class="txt"><b>${esc(e[1])}</b><div class="num">${esc(e[3])}</div>${e[4] ? `<div class="small soft">${esc(e[4])}</div>` : ''}<div class="small soft"><i lang="en">${esc(e[2])}</i>${last ? `. Última vez: ${last.w ? kg(last.w) : 'goma ' + last.b.toLowerCase()}` : ''}</div></div>${load}${Dibujos.svg(e[0], esc(e[1]))}</div>`;
   };
   openSheet(s.title, `${s.moveNote ? `<div class="note">${esc(s.moveNote)}</div>` : ''}<p class="soft small" id="str-n"></p>
     <div class="card f">${q.main.map(row).join('')}</div>${q.core.length ? `<p class="lab">Para terminar, core</p><div class="card f">${q.core.map(row).join('')}</div>` : ''}${q.finisher ? `<div class="card f">${row(q.finisher)}</div>` : ''}
