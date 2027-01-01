@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v2';
+const APP_VERSION = '2027-01-01 · v3';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
