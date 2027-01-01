@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v4';
+const APP_VERSION = '2027-01-01 · v5';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -28,6 +28,10 @@ const md = s => esc(s)
   .replace(/\[\[(\w+)\|(.*?)\]\]/g, (m, k, t) => `<a href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`)
   .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\*(.*?)\*/g, '<i>$1</i>');
 const plain = s => s.replace(/\[\[\w+\|(.*?)\]\]/g, '$1').replace(/\*/g, '');
+const PLAN_IDS = ['tcf', 'run', 'str'], PLAN_NAME = { tcf: 'TCF', run: 'Carrera', str: 'Fuerza' };
+const kg = n => fNum(n) + ' kg';
+const exOf = s => { const q = ROUTINES[s.routine]; return q.main.concat(q.core); };
+const EX = {}; Object.values(ROUTINES).forEach(q => q.main.concat(q.core, q.finisher ? [q.finisher] : []).forEach(e => { EX[e[0]] = EX[e[0]] || e; }));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ───────── almacenamiento ─────────
@@ -60,7 +64,7 @@ const saveCfg = () => store.set(me + '.cfg', cfg);
 const num = (v, a, b) => { const n = typeof v === 'number' ? v : NaN; return n >= a && n <= b ? n : null; };
 const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 function cleanItem(id, r) {
-  if (!r || typeof r !== 'object' || !/^(st|run|tcf|err):[\w-]{1,60}$/.test(id)) return null;
+  if (!r || typeof r !== 'object' || !/^(st|run|tcf|err|str):[\w-]{1,60}$/.test(id)) return null;
   const o = { id, updated: num(r.updated, 0, 9e15) || 0 };
   if (r.deleted === true) { o.deleted = true; return o; }
   const kind = id.split(':')[0];
@@ -83,6 +87,10 @@ function cleanItem(id, r) {
       o[k] = o.unit === 'pts' ? num(r[k], 100, 699) : num(r[k], 0, 500);
       if (o.unit === 'hits') { o[k + 'n'] = num(r[k + 'n'], 1, 500); if (o[k + 'n'] == null || o[k] > o[k + 'n']) o[k] = o[k + 'n'] = null; }
     });
+  } else if (kind === 'str') {
+    if (!o.session || byId[o.session].plan !== 'str') return null;
+    o.feel = num(r.feel, 1, 5); o.note = str(r.note, 2000); o.ex = {};
+    Object.keys(EX).forEach(k => { const e = r.ex && r.ex[k]; if (!e || typeof e !== 'object') return; const c = { d: e.d === true, w: num(e.w, 0.1, 300), b: BANDS.includes(e.b) ? e.b : null }; if (c.d || c.w || c.b) o.ex[k] = c; });
   } else {
     o.section = ['CO', 'EL', 'CE'].includes(r.section) ? r.section : 'CO';
     o.cause = ERROR_CAUSES.includes(r.cause) ? r.cause : ERROR_CAUSES[0]; o.rule = str(r.rule, 2000);
@@ -122,7 +130,7 @@ function setState(s, patch) {
   const cur = state(me, s);
   put('st:' + s.id, Object.assign({ status: cur.status, date: cur.moved ? cur.date : null }, patch));
 }
-const resultOf = (who, s) => { const r = itemsOf(who)[(s.plan === 'run' ? 'run:' : 'tcf:') + s.id]; return r && !r.deleted ? r : null; };
+const resultOf = (who, s) => { const r = itemsOf(who)[s.plan + ':' + s.id]; return r && !r.deleted ? r : null; };
 const onDate = (who, d) => SESSIONS.filter(s => state(who, s).date === d);
 const counts = s => !s.optional && s.id !== 'tcf-examen';
 const order = (who) => (a, b) => state(who, a).date < state(who, b).date ? -1 : state(who, a).date > state(who, b).date ? 1 : 0;
@@ -151,7 +159,18 @@ function runText(r) {
   return b.join(', ') + (c ? `. ${c.text}` : '');
 }
 const tcfText = r => ['CO', 'EL', 'CE'].filter(k => r[k] != null).map(k => r.unit === 'pts' ? `${k} ${r[k]} (${level(r[k])})` : `${k} ${r[k]}/${r[k + 'n']}`).join(', ');
-const resText = r => r.id.startsWith('run') ? runText(r) : tcfText(r);
+function strText(r) {
+  const s = byId[r.session], all = exOf(s), b = [`${all.filter(e => r.ex[e[0]] && r.ex[e[0]].d).length} de ${all.length} ejercicios`];
+  if (r.ex.final && r.ex.final.d) b.push('final opcional hecho');
+  if (r.feel) b.push('sensaciones ' + r.feel + '/5');
+  return b.join(', ');
+}
+const resText = r => r.id.startsWith('run') ? runText(r) : r.id.startsWith('str') ? strText(r) : tcfText(r);
+/* Último peso o goma de un ejercicio, sin contar la sesión que se está editando */
+function lastLoad(key, notId, before) {
+  for (const r of list(me, 'str')) { const e = r.ex[key]; if (r.id !== notId && r.date <= before && e && (e.w || e.b)) return { w: e.w, b: e.b, date: r.date }; }
+  return null;
+}
 
 /* ───────── piezas de interfaz ───────── */
 let tab = 'hoy', week = null, viewWho = null, lastDay = today();
@@ -176,7 +195,7 @@ const stName = (s, st) => st.status === 'done' ? 'Hecha' : st.status === 'skippe
 const whoSeg = cur => `<div class="seg">${[me, other].map(w => `<button data-act="who" data-w="${w}" aria-pressed="${w === cur}">${PEOPLE[w]}</button>`).join('')}</div>`;
 const partnerHint = () => partner.when ? `<p class="small soft">Datos de ${PEOPLE[other]} leídos el ${fShort(iso(new Date(partner.when)))} a las ${pad(new Date(partner.when).getHours())}:${pad(new Date(partner.when).getMinutes())}. Solo lectura.</p>`
   : `<div class="note">Todavía no hay datos de ${PEOPLE[other]}. En Ajustes, pega el enlace que te da su app.</div>`;
-const subOf = s => s.plan === 'tcf' ? (s.min ? `TCF, ${s.focus}, ${s.min} min` : 'TCF') : s.optional ? 'Monte, piscina o descanso' : s.pace;
+const subOf = s => s.plan === 'str' ? `Fuerza, ${ROUTINES[s.routine].sub.toLowerCase()}, ${s.min} min` : s.plan === 'tcf' ? (s.min ? `TCF, ${s.focus}, ${s.min} min` : 'TCF') : s.optional ? 'Monte, piscina o descanso' : s.pace;
 
 function sessionRow(s, who, extra) {
   const st = state(who, s), r = resultOf(who, s);
@@ -197,6 +216,10 @@ function sessionCard(s) {
     body += keys.map((k, i) => `<a class="btn" ${i ? '' : 'style="border-color:var(--c);color:var(--c)"'} href="${LINKS[k]}" target="_blank" rel="noopener">${names[k]}</a>`).join('');
     if (TCF_NOTEBOOK.includes(s.id)) body += `<button class="btn" data-act="notebook">Abrir mi cuaderno de errores</button>`;
     if (s.event) body += rulesHtml(true);
+  } else if (s.plan === 'str') {
+    const q = ROUTINES[s.routine], li = e => `<li><b>${esc(e[1])}</b><br><span class="soft">${esc(e[3])}</span></li>`;
+    body += `<ol class="steps">${q.main.map(li).join('')}</ol>${q.core.length ? `<p class="lab">Para terminar, core</p><ol class="steps">${q.core.map(li).join('')}</ol>` : ''}${q.finisher ? `<p class="soft"><b>${esc(q.finisher[1])}:</b> ${esc(q.finisher[3])} de ${esc(q.finisher[4])}</p>` : ''}`;
+    if (s.moveNote) body += `<div class="note">${esc(s.moveNote)}</div>`;
   } else {
     if (s.pace) body += `<div class="pace num">${esc(s.pace)}</div><div class="small soft">${!s.target ? 'Por esfuerzo, sin ritmo objetivo' : s.scope === 'series' ? 'Ritmo de las series, no del total' : s.pace.includes('→') ? 'Ritmo de inicio y ritmo final' : 'Ritmo medio de la sesión'}</div>`;
     body += `<ol class="steps">${s.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;
@@ -206,16 +229,17 @@ function sessionCard(s) {
   }
   if (st.moved) body += `<div class="note">Movida desde el ${fLong(s.date)}.</div>`;
   if (r) body += `<div class="note ok"><b>Tu resultado:</b> ${esc(resText(r))}${r.note ? `<br>${esc(r.note)}` : ''}</div>`;
-  const reg = `<button class="btn" data-act="register" data-id="${s.id}">${r ? 'Editar resultado' : 'Registrar resultado'}</button>`;
+  const isS = s.plan === 'str', reg = `<button class="btn ${isS && st.status !== 'done' ? 'main' : ''}" data-act="register" data-id="${s.id}">${isS ? (st.status === 'done' ? 'Ver o editar la sesión' : r ? 'Seguir la sesión' : 'Empezar la sesión') : r ? 'Editar resultado' : 'Registrar resultado'}</button>`;
   body += `<div style="height:12px"></div>`;
   if (st.status === 'done') body += `<button class="btn done" data-act="st" data-id="${s.id}" data-v="pending">✓ Hecha (toca para desmarcar)</button><div class="row">${reg}</div>`;
   else {
-    body += `<button class="btn main" data-act="st" data-id="${s.id}" data-v="done">Marcar como hecha</button><div class="row">${reg}</div>`;
+    const mk = `<button class="btn ${isS ? '' : 'main'}" data-act="st" data-id="${s.id}" data-v="done">Marcar como hecha</button>`;
+    body += isS ? `${reg}<div class="row">${mk}</div>` : `${mk}<div class="row">${reg}</div>`;
     if (!s.event) body += `<div class="row"><button class="btn" data-act="move" data-id="${s.id}">Mover de día</button>${s.optional ? '' : st.status === 'skipped' ? `<button class="btn" data-act="st" data-id="${s.id}" data-v="pending">Quitar «saltada»</button>` : `<button class="btn" data-act="st" data-id="${s.id}" data-v="skipped">Saltar</button>`}</div>`;
   }
   if (isT) body += `<div class="row"><button class="btn" data-act="newerr" data-id="${s.id}">Apuntar un error</button></div>`;
   if (partner.when) body += `<div class="mates"><b>${PEOPLE[other]}:</b> ${stName(s, ost).toLowerCase()}${ost.moved ? `, la tiene el ${fShort(ost.date)}` : ''}${or ? `. ${esc(resText(or))}` : ''}</div>`;
-  return `<article class="card sess ${s.plan}"><div class="head"><div class="kind"><span>${isT ? 'TCF' : 'Carrera'}${s.optional ? ' (opcional)' : ''}</span><span>${cap(fShort(st.date))}</span></div><h3>${esc(s.title)}</h3>${isT && s.min ? `<div>${esc(s.focus)}, ${s.min} min</div>` : ''}</div><div class="in">${body}</div></article>`;
+  return `<article class="card sess ${s.plan}"><div class="head"><div class="kind"><span>${PLAN_NAME[s.plan]}${s.optional ? ' (opcional)' : ''}</span><span>${cap(fShort(st.date))}</span></div><h3>${esc(s.title)}</h3>${s.min ? `<div>${esc(isT ? s.focus : ROUTINES[s.routine].sub)}, ${s.min} min</div>` : ''}</div><div class="in">${body}</div></article>`;
 }
 const rulesHtml = open => `<details ${open ? 'open' : ''}><summary>Reglas de oro para el día del examen</summary>${GOLDEN_RULES.map(r => `<p><b>${esc(r[0])}:</b> ${md(r[1])}</p>`).join('')}</details>`;
 
@@ -237,21 +261,21 @@ const dueToday = () => onDate(me, today()).filter(s => !s.optional && state(me, 
 function viewHoy() {
   const t = today(), day = onDate(me, t), due = dueToday(), late = overdue();
   let h = `<h1>${cap(fLong(t))}</h1><section class="track" aria-label="Cuenta atrás">${lane('tcf', 'Examen TCF', EXAM_DATE)}${lane('run', 'Carrera 10K', RACE_DATE)}</section>`;
-  if (due.length) h += `<div class="banner">Hoy te falta:${due.map(s => `<br>${s.plan === 'tcf' ? 'TCF' : 'Carrera'}: ${esc(s.title)}`).join('')}</div>`;
+  if (due.length) h += `<div class="banner">Hoy te falta:${due.map(s => `<br>${PLAN_NAME[s.plan]}: ${esc(s.title)}`).join('')}</div>`;
   else if (day.some(s => !s.optional)) h += `<div class="banner ok">${day.some(s => !s.optional && state(me, s).status === 'done') ? 'Todo listo por hoy.' : 'Hoy no te queda nada pendiente.'}</div>`;
   if (t === addDays(EXAM_DATE, -1) || (t > addDays(EXAM_DATE, -7) && t < EXAM_DATE)) h += `<div class="card">${rulesHtml(false).replace('<details ', '<details style="margin:0" ')}</div>`;
   h += day.map(sessionCard).join('');
   if (!day.length || day.every(s => s.optional)) {
-    if (!day.length) h += `<div class="card"><h3>Hoy no toca nada</h3><p class="soft" style="margin:6px 0 0">${t > RACE_DATE ? 'Los dos planes han terminado.' : 'Descansa. Lo próximo de cada plan:'}</p>${nextHtml()}</div>`;
+    if (!day.length) h += `<div class="card"><h3>Hoy no toca nada</h3><p class="soft" style="margin:6px 0 0">${t > RACE_DATE ? 'Los planes han terminado.' : 'Descansa. Lo próximo de cada plan:'}</p>${nextHtml()}</div>`;
     else h += `<div class="card"><h3>Lo próximo</h3>${nextHtml()}</div>`;
   } else {
-    const plans = ['tcf', 'run'].filter(p => !day.some(s => s.plan === p)), n = nextHtml(plans);
-    if (plans.length && n) h += `<div class="card"><h3>Lo próximo de ${plans[0] === 'tcf' ? 'TCF' : 'carrera'}</h3>${n}</div>`;
+    const plans = PLAN_IDS.filter(p => !day.some(s => s.plan === p)), n = nextHtml(plans);
+    if (plans.length && n) h += `<div class="card"><h3>Lo próximo</h3>${n}</div>`;
   }
   if (late.length) h += `<h2>Sin marcar de días anteriores</h2><div class="card">${late.map(s => sessionRow(s, me, cap(fShort(state(me, s).date)))).join('')}</div>`;
   return h;
 }
-function nextHtml(plans = ['tcf', 'run']) {
+function nextHtml(plans = PLAN_IDS) {
   return plans.map(p => SESSIONS.filter(s => s.plan === p && !s.optional && state(me, s).date > today() && state(me, s).status === 'pending').sort(order(me))[0])
     .filter(Boolean).sort(order(me)).map(s => sessionRow(s, me, `${cap(fLong(state(me, s).date))} (${inDays(state(me, s).date)})`)).join('');
 }
@@ -285,8 +309,9 @@ function viewRegistrar() {
   };
   const row = (i, cls, t, sub) => `<button class="item ${cls}" data-act="edit" data-id="${i.id}"><span class="txt"><b>${esc(t)}</b><span class="sub">${esc(sub)}</span></span><span class="soft" aria-hidden="true">Editar</span></button>`;
   return `<h1>Registrar</h1><p class="soft">Lo que apuntas aquí es tuyo, ${PEOPLE[me]}. Lo de ${PEOPLE[other]} está en Progreso.</p>
-    <button class="btn main tcf" data-act="newtcf">Puntuación TCF</button><button class="btn main tcf" data-act="newerr">Error TCF</button><button class="btn main run" data-act="newrun">Carrera u otra actividad</button>`
+    <button class="btn main tcf" data-act="newtcf">Puntuación TCF</button><button class="btn main tcf" data-act="newerr">Error TCF</button><button class="btn main run" data-act="newrun">Carrera u otra actividad</button><button class="btn main str" data-act="newstr">Sesión de fuerza</button>`
     + sec('run', 'Mis carreras', list(me, 'run').map(r => row(r, 'run', `${cap(fShort(r.date))}: ${r.session ? byId[r.session].title : r.type}`, runText(r) || r.type)), 'Aún no hay ninguna. Regístrala desde la sesión de hoy o con el botón de arriba.')
+    + sec('str', 'Mi fuerza', list(me, 'str').map(r => row(r, 'str', `${cap(fShort(r.date))}: ${byId[r.session].title}`, strText(r))), 'Abre la sesión del día y marca cada ejercicio según lo haces.')
     + sec('tcf', 'Mis puntuaciones TCF', list(me, 'tcf').map(r => row(r, 'tcf', `${cap(fShort(r.date))}: ${r.session && byId[r.session].id !== 'tcf-examen' && r.type === 'Serie de práctica' ? byId[r.session].title : r.type}`, tcfText(r) + (r.note ? `. ${r.note}` : ''))), 'La primera será el diagnóstico del lunes 4 de enero.')
     + sec('err', 'Mi cuaderno de errores', list(me, 'err').map(r => row(r, 'tcf', `${r.section}, ${fShort(r.date)}: ${r.cause}`, r.rule)), 'Cuando falles una pregunta, apunta la causa y la regla para no repetirla.');
 }
@@ -363,6 +388,38 @@ function formErr(s, r, id) {
     <div class="f"><span class="lab">Causa</span>${pick('cause', ERROR_CAUSES, form.cause)}</div>
     <div class="f"><label for="f-rule">Regla, expresión o aprendizaje para no repetirlo</label><textarea id="f-rule">${esc(r ? r.rule : '')}</textarea></div>${formEnd(r)}`);
 }
+/* Fuerza: cada marca se guarda al momento, por si el móvil cierra la app a mitad de sesión */
+function formStr(s, r) {
+  form = { kind: 'str', id: 'str:' + s.id, s, feel: r ? r.feel : null, done: {} };
+  const q = ROUTINES[s.routine], date = r ? r.date : defDate(s);
+  const row = e => {
+    const c = r && r.ex[e[0]] || {}, last = lastLoad(e[0], form.id, date); form.done[e[0]] = !!c.d;
+    const load = e[5] === 'kg' ? `<div class="unit load">${inp('w-' + e[0], c.w ? fNum(c.w) : '', `type="text" inputmode="decimal" aria-label="Peso en ${esc(e[1])}"`)}<span>kg</span></div>`
+      : e[5] === 'goma' ? `<select id="b-${e[0]}" class="load" aria-label="Goma en ${esc(e[1])}"><option value="">Goma</option>${BANDS.map(b => `<option ${b === (c.b || (c.d ? '' : last && last.b || e[6])) ? 'selected' : ''}>${b}</option>`).join('')}</select>` : '';
+    return `<div class="ex"><button class="tick" data-act="tick" data-k="${e[0]}" aria-pressed="${!!c.d}" aria-label="${esc(e[1])} hecho">✓</button><div class="txt"><b>${esc(e[1])}</b><div class="num">${esc(e[3])}</div>${e[4] ? `<div class="small soft">${esc(e[4])}</div>` : ''}<div class="small soft"><i lang="en">${esc(e[2])}</i>${last ? `. Última vez: ${last.w ? kg(last.w) : 'goma ' + last.b.toLowerCase()}` : ''}</div></div>${load}</div>`;
+  };
+  openSheet(s.title, `${s.moveNote ? `<div class="note">${esc(s.moveNote)}</div>` : ''}<p class="soft small" id="str-n"></p>
+    <div class="card f">${q.main.map(row).join('')}</div>${q.core.length ? `<p class="lab">Para terminar, core</p><div class="card f">${q.core.map(row).join('')}</div>` : ''}${q.finisher ? `<div class="card f">${row(q.finisher)}</div>` : ''}
+    <details style="margin:0 0 12px"><summary>Qué goma usar</summary>${BAND_GUIDE.map(g => `<p class="small"><b>${g[0]}</b> (${g[1]}): ${g[2]}</p>`).join('')}</details>
+    <div class="f"><label for="f-date">Fecha</label>${inp('f-date', date, 'type="date"')}</div>
+    <div class="f"><span class="lab">Sensaciones (1 = muy mal, 5 = muy bien)</span>${pick('feel', [1, 2, 3, 4, 5], form.feel)}</div>
+    <div class="f"><label for="f-note">Nota (solo la ves tú)</label><textarea id="f-note">${esc(r ? r.note : '')}</textarea></div>
+    <p class="err" id="f-err" role="alert"></p><button class="btn main str" data-act="finish">Terminar y marcar como hecha</button>${r ? '<button class="btn danger" data-act="askdel">Borrar</button>' : ''}`);
+  strCount();
+}
+function strCount() { const a = exOf(form.s); $('#str-n').textContent = `${a.filter(e => form.done[e[0]]).length} de ${a.length} hechos. Se guarda solo.`; }
+function saveStr() {
+  const bad = t => { $('#f-err').textContent = t; return false; }, date = val('f-date'), ex = {};
+  if (!isDate(date) || date > today()) return bad('Elige una fecha que no sea futura.');
+  for (const k of Object.keys(form.done)) {
+    const w = val('w-' + k).replace(',', '.'), d = form.done[k];
+    if (w && !(/^\d*\.?\d+$/.test(w) && +w > 0 && +w <= 300)) return bad(`${EX[k][1]}: el peso debe ser un número en kg, por ejemplo 7,5.`);
+    ex[k] = { d, w: w ? +w : null, b: d ? val('b-' + k) || null : null };
+  }
+  bad('');
+  put(form.id, { date, session: form.s.id, feel: form.feel, note: val('f-note'), ex });
+  return true;
+}
 function saveForm() {
   const bad = t => { $('#f-err').textContent = t; };
   const date = val('f-date');
@@ -396,7 +453,7 @@ function saveForm() {
   if (form.kind !== 'err' && form.s && state(me, form.s).status !== 'done') setState(form.s, { status: 'done' });
   closeSheet(); render(); toast('Guardado');
 }
-const openResult = (s) => { const r = resultOf(me, s); (s.plan === 'run' ? formRun : formTcf)(s, r); };
+const openResult = s => { ({ run: formRun, tcf: formTcf, str: formStr })[s.plan](s, resultOf(me, s)); };
 
 function moveSheet(s) {
   const st = state(me, s), max = s.plan === 'tcf' ? addDays(EXAM_DATE, -1) : addDays(RACE_DATE, -1);
@@ -416,7 +473,7 @@ function moveTo(d) {
 }
 
 /* ───────── PROGRESO ───────── */
-const COL = { CO: '#2F55D4', EL: '#D9730D', CE: '#0E8F7E', tcf: '#2F55D4', run: '#C8442B' };
+const COL = { CO: '#2F55D4', EL: '#D9730D', CE: '#0E8F7E', tcf: '#2F55D4', run: '#C8442B', str: '#7A4BD0' };
 let chartN = 0;
 /* y crece hacia arriba; con invert, los valores pequeños (ritmo rápido) quedan arriba */
 function lineChart({ series, from, to, yMin, yMax, ticks, fmt, invert, band, refs = [], goal, label }) {
@@ -446,23 +503,23 @@ function lineChart({ series, from, to, yMin, yMax, ticks, fmt, invert, band, ref
 function weeklyChart(who) {
   const cur = monday(today()), ws = RUN_WEEKS.filter(w => w.from <= cur);
   if (!ws.length) return '';
-  const data = ws.map(w => { const f = p => { const ss = SESSIONS.filter(s => s.plan === p && counts(s) && monday(s.date) === w.from); return { n: ss.length, d: ss.filter(s => state(who, s).status === 'done').length }; }; return { w, tcf: f('tcf'), run: f('run') }; });
-  const W = 340, H = 180, L = 38, B = 24, T = 12, slot = (W - L) / RUN_WEEKS.length, bw = Math.min(11, slot / 2 - 3), id = 'c' + (++chartN);
+  const data = ws.map(w => { const f = p => { const ss = SESSIONS.filter(s => s.plan === p && counts(s) && monday(s.date) === w.from); return { n: ss.length, d: ss.filter(s => state(who, s).status === 'done').length }; }; return { w, tcf: f('tcf'), run: f('run'), str: f('str') }; });
+  const W = 340, H = 180, L = 38, B = 24, T = 12, slot = (W - L) / RUN_WEEKS.length, bw = 7, id = 'c' + (++chartN);
   const Y = v => T + (1 - v / 100) * (H - T - B);
   let g = [0, 50, 100].map(v => `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E1E7F0"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v} %</text>`).join('');
   data.forEach((r, i) => {
-    const cx = L + slot * i + slot / 2, t = `${fShort(r.w.from)}: TCF ${r.tcf.n ? r.tcf.d + '/' + r.tcf.n : '–'}, carrera ${r.run.d}/${r.run.n}${r.w.from === cur ? ' (semana en curso)' : ''}`;
+    const cx = L + slot * i + slot / 2, t = `${fShort(r.w.from)}: TCF ${r.tcf.n ? r.tcf.d + '/' + r.tcf.n : '–'}, carrera ${r.run.d}/${r.run.n}, fuerza ${r.str.n ? r.str.d + '/' + r.str.n : '–'}${r.w.from === cur ? ' (semana en curso)' : ''}`;
     g += `<g data-act="tip" data-c="${id}" data-t="${esc(t)}"><rect x="${cx - slot / 2}" y="${T}" width="${slot}" height="${H - T}" fill="transparent"/>`;
-    ['tcf', 'run'].forEach((p, j) => { const q = r[p]; if (!q.n) return; const pc = q.d / q.n * 100, x = cx + (j ? 1 : -bw - 1), h = Math.max(pc ? 4 : 2, Y(0) - Y(pc)), y = Y(0) - h; g += pc ? `<path d="M${x} ${Y(0)}v${-(h - 4)}q0-4 4-4h${bw - 8}q4 0 4 4v${h - 4}z" fill="${COL[p]}"/>` : `<rect x="${x}" y="${y}" width="${bw}" height="2" fill="${COL[p]}"/>`; });
+    PLAN_IDS.forEach((p, j) => { const q = r[p]; if (!q.n) return; const pc = q.d / q.n * 100, x = cx - bw * 1.5 - 2 + j * (bw + 2), h = Math.max(pc ? 4 : 2, Y(0) - Y(pc)), y = Y(0) - h; g += pc ? `<path d="M${x} ${Y(0)}v${-(h - 3)}q0-3 3-3h${bw - 6}q3 0 3 3v${h - 3}z" fill="${COL[p]}"/>` : `<rect x="${x}" y="${y}" width="${bw}" height="2" fill="${COL[p]}"/>`; });
     const d = parse(r.w.from); g += `<text x="${cx}" y="${H - 6}" text-anchor="middle">${d.getDate()}/${d.getMonth() + 1}</text><title>${esc(t)}</title></g>`;
   });
-  return `<div class="legend"><span><i style="background:${COL.tcf}"></i>TCF</span><span><i style="background:${COL.run}"></i>Carrera</span></div><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Porcentaje de sesiones cumplidas por semana">${g}</svg><p class="tip" id="${id}"><span class="soft">Toca una semana para ver el detalle.</span></p>
-    <details style="margin-top:0"><summary>Ver en tabla</summary><table><tr><th>Semana del</th><th>TCF</th><th>Carrera</th></tr>${data.map(r => `<tr><td>${fShort(r.w.from)}</td>${['tcf', 'run'].map(p => `<td>${r[p].n ? `${r[p].d}/${r[p].n} (${Math.round(r[p].d / r[p].n * 100)} %)` : '–'}</td>`).join('')}</tr>`).join('')}</table></details>`;
+  return `<div class="legend"><span><i style="background:${COL.tcf}"></i>TCF</span><span><i style="background:${COL.run}"></i>Carrera</span><span><i style="background:${COL.str}"></i>Fuerza</span></div><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Porcentaje de sesiones cumplidas por semana">${g}</svg><p class="tip" id="${id}"><span class="soft">Toca una semana para ver el detalle.</span></p>
+    <details style="margin-top:0"><summary>Ver en tabla</summary><table><tr><th>Semana del</th><th>TCF</th><th>Carrera</th><th>Fuerza</th></tr>${data.map(r => `<tr><td>${fShort(r.w.from)}</td>${PLAN_IDS.map(p => `<td>${r[p].n ? `${r[p].d}/${r[p].n} (${Math.round(r[p].d / r[p].n * 100)} %)` : '–'}</td>`).join('')}</tr>`).join('')}</table></details>`;
 }
 function viewProgreso() {
   chartN = 0;
   const who = viewWho || me, t = today();
-  const sum = w => { if (w !== me && !partner.when) return '<div class="soft">Sin datos todavía</div>'; return ['tcf', 'run'].map(p => { const ss = SESSIONS.filter(s => s.plan === p && counts(s)), d = ss.filter(s => state(w, s).status === 'done').length; return `<div class="num"><span class="big" style="color:${COL[p]}">${d}</span> <span class="soft">de ${ss.length} ${p === 'tcf' ? 'TCF' : 'carrera'}</span></div>`; }).join(''); };
+  const sum = w => { if (w !== me && !partner.when) return '<div class="soft">Sin datos todavía</div>'; return PLAN_IDS.map(p => { const ss = SESSIONS.filter(s => s.plan === p && counts(s)), d = ss.filter(s => state(w, s).status === 'done').length; return `<div class="num"><span class="big" style="color:${COL[p]}">${d}</span> <span class="soft">de ${ss.length} ${p === 'tcf' ? 'TCF' : PLAN_NAME[p].toLowerCase()}</span></div>`; }).join(''); };
   let h = `<h1>Progreso</h1><div class="two">${[me, other].map(w => `<div class="card"><h3 style="margin-bottom:6px">${PEOPLE[w]}</h3>${sum(w)}</div>`).join('')}</div>${whoSeg(who)}`;
   if (who !== me) { h += partnerHint(); if (!partner.when) return h; }
   const tcf = list(who, 'tcf').slice().reverse(), pts = tcf.filter(r => r.unit === 'pts'), hits = tcf.filter(r => r.unit === 'hits');
@@ -475,13 +532,15 @@ function viewProgreso() {
   const b = runs.filter(r => r.series && r.session && byId[r.session].target).map(r => ({ x: r.date, y: r.series, t: `${fPace(r.series)} /km` }));
   const all = a.concat(b).map(p => p.y), lo = Math.min(285, ...all.map(v => Math.floor(v / 30) * 30 - 15)), hi = Math.max(390, ...all.map(v => Math.ceil(v / 30) * 30 + 15));
   const tk = []; const stp = hi - lo > 210 ? 60 : 30; for (let v = Math.ceil(lo / stp) * stp; v <= hi; v += stp) tk.push(v);
-  h += `<div class="card"><h3>Carrera: camino a 5:06–5:12 /km</h3>${all.length ? '<p class="small soft" style="margin:4px 0 0">Más arriba es más rápido. La franja verde es el ritmo objetivo.</p>' + lineChart({ series: [{ name: 'Ritmo total (rodajes)', color: COL.run, pts: a }, { name: 'Series y bloques', color: '#7A4BD0', pts: b }].filter(s => s.pts.length), from: PLAN_START, to: RACE_DATE, goal: RACE_DATE, yMin: lo, yMax: hi, ticks: tk, fmt: fPace, invert: true, band: [306, 312], label: 'Ritmos de carrera en minutos por kilómetro' }) : empty('Registra una carrera para ver cómo te acercas al ritmo objetivo.')}</div>`;
+  h += `<div class="card"><h3>Carrera: camino a 5:06–5:12 /km</h3>${all.length ? '<p class="small soft" style="margin:4px 0 0">Más arriba es más rápido. La franja verde es el ritmo objetivo.</p>' + lineChart({ series: [{ name: 'Ritmo total (rodajes)', color: COL.run, pts: a }, { name: 'Series y bloques', color: '#0E8F7E', pts: b }].filter(s => s.pts.length), from: PLAN_START, to: RACE_DATE, goal: RACE_DATE, yMin: lo, yMax: hi, ticks: tk, fmt: fPace, invert: true, band: [306, 312], label: 'Ritmos de carrera en minutos por kilómetro' }) : empty('Registra una carrera para ver cómo te acercas al ritmo objetivo.')}</div>`;
   h += `<div class="card"><h3>Sesiones cumplidas por semana</h3>${weeklyChart(who) || empty('El plan empieza el 1 de enero.')}<p class="small soft" style="margin:0">Cada sesión cuenta en su semana del plan, aunque la muevas. Los domingos opcionales no cuentan.</p></div>`;
+  const loads = {}; list(who, 'str').slice().reverse().forEach(x => Object.keys(x.ex).forEach(k => { const w = x.ex[k].w; if (w) (loads[k] = loads[k] || []).push(w); }));
+  h += `<div class="card"><h3>Fuerza: pesos</h3>${Object.keys(loads).length ? `<table style="margin-top:8px"><tr><th>Ejercicio</th><th>Primero</th><th>Último</th><th>Máximo</th></tr>${Object.keys(loads).map(k => `<tr><td>${esc(EX[k][1])}</td><td class="num">${kg(loads[k][0])}</td><td class="num">${kg(loads[k][loads[k].length - 1])}</td><td class="num">${kg(Math.max(...loads[k]))}</td></tr>`).join('')}</table>` : empty('Apunta los kg en una sesión de fuerza para ver cómo suben.')}</div>`;
   const errs = list(who, 'err'), cs = ERROR_CAUSES.map(c => [c, errs.filter(e => e.cause === c).length]).sort((x, y) => y[1] - x[1]), mx = cs[0][1];
   h += `<div class="card"><h3>Causas de error</h3>${mx ? cs.map(c => `<div class="hb"><span>${c[0]}</span><span><div style="width:${c[1] / mx * 100}%"></div></span><b class="num">${c[1]}</b></div>`).join('') : empty('Aún no hay errores apuntados.')}</div>`;
   if (who !== me) {
-    const last = list(who, 'run').concat(list(who, 'tcf')).sort((x, y) => x.date < y.date ? 1 : -1).slice(0, 12);
-    h += `<h2>Resultados de ${PEOPLE[who]}</h2><div class="card">${last.length ? last.map(r => `<div class="item ${r.id.startsWith('run') ? 'run' : 'tcf'}"><span class="txt"><b>${cap(fShort(r.date))}: ${esc(r.session ? byId[r.session].title : r.type)}</b><span class="sub">${esc(resText(r) || r.type)}</span></span></div>`).join('') : empty('Aún no ha registrado resultados.')}</div>`;
+    const last = list(who, 'run').concat(list(who, 'tcf'), list(who, 'str')).sort((x, y) => x.date < y.date ? 1 : -1).slice(0, 12);
+    h += `<h2>Resultados de ${PEOPLE[who]}</h2><div class="card">${last.length ? last.map(r => `<div class="item ${r.id.split(':')[0]}"><span class="txt"><b>${cap(fShort(r.date))}: ${esc(r.session ? byId[r.session].title : r.type)}</b><span class="sub">${esc(resText(r) || r.type)}</span></span></div>`).join('') : empty('Aún no ha registrado resultados.')}</div>`;
   }
   return h;
 }
@@ -617,8 +676,8 @@ function buildIcs(time) {
   for (let d = today() > PLAN_START ? today() : PLAN_START; d <= RACE_DATE; d = addDays(d, 1)) {
     const ss = onDate(me, d).filter(s => !s.optional && state(me, s).status === 'pending');
     if (!ss.length) continue; n++;
-    const sum = ss.map(s => s.plan === 'tcf' ? `TCF: ${s.title}${s.min ? ` (${s.min} min)` : ''}` : `Carrera: ${s.title}`).join(' + ');
-    const desc = ss.map(s => s.plan === 'tcf' ? `TCF, ${s.title}: ${plain(s.task)}` : `Carrera, ${s.title} (${s.pace}): ${s.steps.join(' + ')} ${s.note}`.trim()).join('\n\n');
+    const sum = ss.map(s => s.plan === 'tcf' ? `TCF: ${s.title}${s.min ? ` (${s.min} min)` : ''}` : `${PLAN_NAME[s.plan]}: ${s.title}`).join(' + ');
+    const desc = ss.map(s => s.plan === 'tcf' ? `TCF, ${s.title}: ${plain(s.task)}` : s.plan === 'str' ? `Fuerza, ${s.title}: ${exOf(s).map(x => `${x[1]} (${x[3]})`).join('; ')}` : `Carrera, ${s.title} (${s.pace}): ${s.steps.join(' + ')} ${s.note}`.trim()).join('\n\n');
     L.push('BEGIN:VEVENT', `UID:doble-meta-${me}-${d}@doble-meta`, `DTSTAMP:${stamp}`, `DTSTART:${d.replace(/-/g, '')}T${hm}`, 'DURATION:PT15M', `SUMMARY:${e(sum)}`, `DESCRIPTION:${e(desc)}`, 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${e(sum)}`, 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT');
   }
   L.push('END:VCALENDAR');
@@ -666,7 +725,14 @@ const confirmSheet = (title, text, btn, act) => openSheet(title, `<p>${esc(text)
 
 const ACT = {
   tab(b) { tab = b.dataset.t; if (tab === 'semanas') week = null; viewWho = null; allOf = {}; render(); scrollTo(0, 0); },
-  close: closeSheet,
+  close() { const k = form && form.kind === 'str'; closeSheet(); if (k) render(); },
+  tick(b) { const k = b.dataset.k; form.done[k] = !form.done[k]; b.setAttribute('aria-pressed', form.done[k]); strCount(); saveStr(); },
+  finish() { if (!saveStr()) return; const s = form.s; setState(s, { status: 'done' }); closeSheet(); render(); toast('Sesión guardada'); },
+  newstr() {
+    const ss = STR_SESSIONS.filter(s => { const d = state(me, s).date; return d <= today() && (d === today() || state(me, s).status === 'pending'); }).sort(order(me)).reverse().slice(0, 6);
+    if (!ss.length) { const n = STR_SESSIONS.filter(s => state(me, s).date > today()).sort(order(me))[0]; return toast(n ? `La próxima es el ${fLong(state(me, n).date)}.` : 'No quedan sesiones de fuerza.'); }
+    openSheet('Sesión de fuerza', ss.map(s => `<button class="btn str" data-act="register" data-id="${s.id}">${esc(s.title)}, ${fShort(state(me, s).date)}</button>`).join(''));
+  },
   who(b) { viewWho = b.dataset.w; render(); },
   iam(b) { if (b.dataset.v === me) return; clearTimeout(syncT); store.set('me', b.dataset.v); loadProfile(); syncMsg = ''; viewWho = null; render(); scrollTo(0, 0); sync(); },
   week(b) { week = addDays(week, +b.dataset.n); render(); }, thisweek() { week = null; render(); },
@@ -684,8 +750,8 @@ const ACT = {
   newerr(b) { formErr(b.dataset.id ? byId[b.dataset.id] : null, null); },
   notebook() { closeSheet(); tab = 'registrar'; allOf = { err: true }; render(); const h = [...document.querySelectorAll('h2')].pop(); if (h) h.scrollIntoView(); },
   all(b) { allOf[b.dataset.k] = true; render(); },
-  edit(b) { const r = items[b.dataset.id], s = byId[r.session] || null, k = r.id.split(':')[0]; ({ run: formRun, tcf: formTcf, err: formErr })[k](s, r, r.id); },
-  pick(b) { const p = b.parentNode, k = p.dataset.pick; form[k] = k === 'feel' ? +b.dataset.v : b.dataset.v; [...p.children].forEach(x => x.setAttribute('aria-pressed', x === b)); },
+  edit(b) { const r = items[b.dataset.id], s = byId[r.session] || null, k = r.id.split(':')[0]; ({ run: formRun, tcf: formTcf, err: formErr, str: formStr })[k](s, r, r.id); },
+  pick(b) { const p = b.parentNode, k = p.dataset.pick; form[k] = k === 'feel' ? +b.dataset.v : b.dataset.v; [...p.children].forEach(x => x.setAttribute('aria-pressed', x === b)); if (form.kind === 'str') saveStr(); },
   unit(b) { form.unit = b.dataset.v; [...b.parentNode.children].forEach(x => x.setAttribute('aria-pressed', x === b)); scores(); },
   save: saveForm,
   askdel() { const id = form.id; confirmSheet('Borrar', 'Se borrará este registro en todos tus dispositivos. La sesión sigue marcada como está.', 'Borrar', 'del'); form = { id }; },
@@ -717,8 +783,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b);
 });
 document.addEventListener('input', e => { if (form && form.kind === 'run' && $('#sheet').contains(e.target)) calc(); });
-document.addEventListener('change', e => { if (e.target.id === 'file' && e.target.files[0]) { importFile(e.target.files[0]); e.target.value = ''; } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+document.addEventListener('change', e => {
+  if (form && form.kind === 'str' && $('#sheet').contains(e.target)) saveStr();
+  if (e.target.id === 'file' && e.target.files[0]) { importFile(e.target.files[0]); e.target.value = ''; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) ACT.close(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' || !me) return;
   if (today() !== lastDay) { lastDay = today(); week = null; }

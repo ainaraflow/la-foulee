@@ -136,4 +136,52 @@ const RUN_NOTES = [
   ['Pistola de masaje', 'Recordad evitar la pistola de masaje en zonas articulares y usarla solo en gemelos o muslos tras rodar.']
 ];
 
-const SESSIONS = [...TCF_SESSIONS, EXAM_SESSION, ...RUN_SESSIONS, ...RUN_SUNDAYS];
+/* ───────── FUERZA ───────── (de vuestras tres fichas; indicaciones traducidas al español)
+   Ejercicio: [clave, nombre, nombre en la ficha, series, indicación, material, goma de la ficha]
+   La misma clave en dos días = mismo ejercicio, para recordar el último peso.
+   material: kg = se puede apuntar peso · goma = se puede apuntar goma · '' = nada */
+const BANDS = ['Amarilla', 'Naranja', 'Roja', 'Negra'];
+const BAND_GUIDE = [['Amarilla', 'ligera', 'laterales, hombro, tríceps'], ['Naranja', 'media', 'bíceps, press, remo'], ['Roja', 'fuerte', 'piernas'], ['Negra', 'muy fuerte', 'cadera, peso muerto rumano, sentadilla']];
+const ROUTINES = {
+  upper: { title: 'Upper body', sub: 'Tren superior + core', main: [
+    ['remo', 'Remo a una mano con mancuerna', 'One-Arm Dumbbell Row', '3×10 por lado', 'Apoya una mano en una silla o sofá y lleva el codo hacia la cadera.', 'kg'],
+    ['press-hombro-goma', 'Press de hombro con goma', 'Band Shoulder Press', '3×10', 'Sujeta la goma bajo la silla o los pies. Empuja hacia arriba en vertical. Mantén las costillas abajo.', 'goma', 'Naranja'],
+    ['press-pecho-goma', 'Press de pecho con goma (sentado o anclado)', 'Band Chest Press (Seated/Attached)', '3×10–12', 'Empuja desde el pecho; mantén las gomas niveladas.', 'goma', 'Naranja'],
+    ['laterales-goma', 'Elevaciones laterales con goma', 'Band Lateral Raises', '3×12–15', 'Sube hasta la altura del hombro con control.', 'goma', 'Amarilla'],
+    ['curl-martillo-goma', 'Curl martillo con goma', 'Band Hammer Curls', '3×10–12', 'Mantén los codos cerca del cuerpo.', 'goma', 'Naranja'],
+    ['triceps', 'Extensión de tríceps con mancuerna sobre la cabeza', 'Overhead Dumbbell Triceps Extension', '3×10–12', 'Mantén los codos apuntando hacia delante.', 'kg']
+  ], core: [
+    ['crunch-inverso', 'Crunch inverso con peso (con balón)', 'Weighted Reverse Crunches (with ball)', '3×12', 'Controla el movimiento.', 'kg'],
+    ['plancha-hombro', 'Plancha con toque de hombro', 'Shoulder Tap Plank', '3×20 en total', 'Activa el core.', '']
+  ] },
+  lower: { title: 'Lower body', sub: 'Tren inferior + glúteos', main: [
+    ['hip-thrust', 'Hip thrust con mancuerna', 'Dumbbell Hip Thrusts', '3×10–12', 'Usa el borde de un sofá y aprieta fuerte arriba del todo.', 'kg'],
+    ['bulgara', 'Sentadilla búlgara', 'Bulgarian Split Squats', '3×8–10 por lado', 'Pie de atrás elevado en una silla o sofá.', 'kg'],
+    ['goblet', 'Sentadilla goblet', 'Goblet Squats', '3×10–12', 'Sujeta una mancuerna a la altura del pecho y mantente erguido.', 'kg'],
+    ['rumano', 'Peso muerto rumano con mancuernas', 'Dumbbell Romanian Deadlifts', '3×10–12', 'Lleva la cadera hacia atrás y mantén la columna neutra.', 'kg'],
+    ['zancada', 'Zancada hacia atrás', 'Reverse Lunges', '3×10 por pierna', 'Da el paso atrás con suavidad y empuja con el pie de delante.', 'kg'],
+    ['abduccion', 'Abducción de glúteo con goma', 'Banded Glute Abductions', '3×15–20', 'Mantén la goma siempre en tensión.', 'goma']
+  ], core: [
+    ['dead-bug', 'Dead bug', 'Dead Bugs', '3×10 por lado', '', ''],
+    ['plancha', 'Plancha', 'Plank', '3×30–45 s', '', '']
+  ] },
+  full: { title: 'Full body', sub: 'Cuerpo entero', main: [
+    ['goblet', 'Sentadilla goblet', 'Goblet Squats', '3×10–12', 'Mantente erguido y con la mancuerna cerca del pecho.', 'kg'],
+    ['rumano-goma', 'Peso muerto rumano con goma', 'Banded Romanian Deadlifts', '3×10', 'Dobla por la cadera y mantén la goma tensa y cerca de las espinillas.', 'goma'],
+    ['remo', 'Remo a una mano con mancuerna', 'One-Arm Dumbbell Rows', '3×10 por lado', 'Mantén el torso estable y tira con la espalda.', 'kg'],
+    ['press-hombro-goma', 'Press de hombro con goma', 'Band Shoulder Press', '3×10', 'Empuja por encima de la cabeza contra la goma, con control.', 'goma'],
+    ['zancada-aro', 'Zancada hacia atrás (con Bala Ring)', 'Reverse Lunges (with Bala Ring)', 'La ficha no indica series', 'Da el paso atrás con control y sube con fuerza.', ''],
+    ['puente', 'Puente de glúteo', 'Glute Bridges', '3×15', 'Haz una pausa y aprieta los glúteos arriba.', ''],
+    ['maleta', 'Paseo de maleta o marcha con mancuerna', 'Dumbbell Suitcase Carry or March', '3×30 s por lado', 'Erguido, con una mancuerna a un lado, marcha despacio en el sitio.', 'kg']
+  ], core: [], finisher: ['final', 'Final opcional de 5 min', 'Optional 5-min finisher', '3 rondas', '30 s de sentadillas sin peso, 30 s de mountain climbers y 30 s de descanso.', ''] }
+};
+/* Lunes upper, martes lower, jueves full. Última semana: solo el lunes. */
+const STR_SESSIONS = [];
+RUN_WEEKS.filter(w => w.n > 0).forEach(w => [[0, 'lun', 'upper'], [1, 'mar', 'lower'], [3, 'jue', 'full']].forEach(([add, dow, routine]) => {
+  if (w.n === 9 && add) return;
+  const [y, m, d] = w.from.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, d + add));
+  STR_SESSIONS.push({ id: `str-s${w.n}-${dow}`, plan: 'str', date: t.toISOString().slice(0, 10), week: w.n, routine, min: 30, title: ROUTINES[routine].title,
+    moveNote: w.n === 9 ? 'Semana de la carrera: hazla suave y con menos peso. El martes y el jueves no hay fuerza, para llegar con las piernas frescas.' : '' });
+}));
+
+const SESSIONS = [...TCF_SESSIONS, EXAM_SESSION, ...RUN_SESSIONS, ...RUN_SUNDAYS, ...STR_SESSIONS];

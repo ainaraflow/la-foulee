@@ -1,6 +1,6 @@
 # La Foulée: puesta en marcha
 
-Versión que debe aparecer en Ajustes: **2027-01-01 · v4**
+Versión que debe aparecer en Ajustes: **2027-01-01 · v5**
 
 ## A. Publicar la app (solo Ainara, desde el ordenador)
 
@@ -42,7 +42,7 @@ La app crea dos gists «secretos» en tu cuenta: uno con todos tus datos y otro 
 2. Mikel: pega ese enlace en **Ajustes > Enlace de Ainara** y pulsa **Guardar y leer sus resultados**.
 3. Lo mismo al revés.
 
-A partir de ahí se actualiza al abrir la app. Se comparten fechas, estados, puntuaciones, ritmos, sensaciones y las causas de error. No se comparten las notas ni las reglas de errores, y el pulso solo si cada uno lo activa.
+A partir de ahí se actualiza al abrir la app. Se comparten fechas, estados, puntuaciones, ritmos, pesos de fuerza, sensaciones y las causas de error. No se comparten las notas ni las reglas de errores, y el pulso solo si cada uno lo activa.
 
 ## E. Recordatorio diario
 
