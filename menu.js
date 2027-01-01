@@ -27,7 +27,6 @@ const Menu = (() => {
      Cada carácter es la posición del plato en su lista de DISH (0–9, a = 10, b = 11…). */
   const STYLES = [['Clásica', 'La del PDF o la más parecida: plancha, horno y guarnición.'], ['Rápida', 'Ensaladas, bocadillos y platos para llevar o dejar hechos.'], ['Variada', 'Más pescado, cremas, boles y recetas distintas.']];
   const WEEKS = {
-    suave: [['6150423', '3150620', '9871ab6', '7480231'], ['95a925b', '3a05730', '0c7eif6', 'ab4fdh1'], ['71840b6', '8236150', 'd9jm8n6', '7g9c3eb']],
     carrera: [['0284526', '7073470', '0134b26', '0625e81'], ['9a9a8a5', '37a0777', 'c7iae06', 'h1gd64b'], ['8b84286', '6748770', 'dnml3a6', '79eg502']],
     b1: [['0123456', '0123450', '0123456', '0123456'], ['a519a5b', '03a9530', '3e0cf76', 'dh4abf1'], ['17b4026', '8241650', 'bh8gnl6', '9c7e3g2']],
     b2: [['0204156', '0920530', '1042536', '3051472'], ['5a9b50a', '0a31930', 'c0fe716', '4dfha1b'], ['3b17246', '8521640', 'n8mdkh6', 'e79g2c3']],
@@ -38,23 +37,22 @@ const Menu = (() => {
     b6: [['0125046', '6016235', '0254316', '3017256'], ['95a8b50', '7a03960', 'c0ei7f6', 'd4hbaf1'], ['8b74216', '8627410', 'mjkhdn6', '9e8gc73']]
   };
   const SHARE = { des: 0.22, med: 0.1, com: 0.35, cen: 0.28 };
-  const START = '2027-01-04', FULL = '2027-03-08';
+  const START = '2027-01-04'; // lunes de la semana 1 del plan
   const TYPES = { descanso: 'Descanso', entreno: 'Entreno', fuerte: 'Día fuerte' };
   const AVISO = 'Consultad con un médico o dietista antes de empezar si tenéis alguna enfermedad, tomáis medicación, hay embarazo o habéis tenido problemas con la comida.';
 
   /* ───── fases ───── */
-  const wk = d => Math.floor(diff(FULL, d) / 7) + 1;
+  const wk = d => Math.floor(diff(START, d) / 7) + 1;
+  /* La semana de mantenimiento del bloque 3 (10–12 en el PDF) se adelanta a la 9, que es la de la carrera */
   function phase(d) {
-    if (d < '2027-03-01') return { k: 'suave', m: 'suave', n: 'Suave hasta la carrera', t: 'Déficit pequeño, y ninguno los días fuertes: primero, rendir en los entrenos.', def: 250 };
-    if (d < FULL) return { k: 'carrera', m: 'carrera', n: 'Semana de la carrera', t: 'Sin déficit, para llegar con energía.', def: 0 };
-    const w = wk(d), b = (n, t, def, low) => ({ k: 'plan', w, m: w === 12 ? 'man' : 'b' + (w <= 4 ? 1 : w <= 8 ? 2 : w <= 11 ? 3 : w <= 16 ? 4 : w <= 20 ? 5 : 6), n: `${n} (semana ${w} de 24)`, t, def, low });
-    if (w <= 4) return b('Bloque 1: arranque', 'Proteína en cada comida, verdura abundante e hidratos cerca de la actividad.', 500);
-    if (w <= 8) return b('Bloque 2: pérdida sostenida', 'Los días de descanso, doble de verdura en vez del hidrato de la comida.', 500, true);
-    if (w <= 11) return b('Bloque 3: gestión de la fatiga', 'Misma estructura. Dormid de 7 a 8 horas.', 500, true);
-    if (w === 12) return b('Semana de mantenimiento', 'Descanso del déficit, subiendo arroz, patata, avena y fruta.', 0);
-    if (w <= 16) return b('Bloque 4: segundo empujón', 'Raciones recalculadas con vuestro peso de ahora; la proteína no baja.', 500, true);
-    if (w <= 20) return b('Bloque 5: recta final', 'Platos con mucho volumen y una comida flexible a la semana.', 500, true);
-    if (w <= 24) return b('Bloque 6: salida progresiva', 'Cada semana se come un poco más, hasta el mantenimiento.', Math.max(0, 500 - 125 * (w - 20)));
+    const w = Math.max(1, wk(d)), b = (m, n, t, def, low) => ({ k: 'plan', w, m, n: `${n} (semana ${w} de 24)`, t, def, low });
+    if (w <= 4) return b('b1', 'Bloque 1: arranque', 'Proteína en cada comida, verdura abundante e hidratos cerca del entreno.', 600);
+    if (w <= 8) return b('b2', 'Bloque 2: pérdida sostenida', 'Los días de descanso, doble de verdura en vez del hidrato de la comida.', 600, true);
+    if (w === 9) return b('carrera', 'Semana de la carrera', 'Mantenimiento, sin déficit: es la pausa del plan y os deja llegar con energía.', 0);
+    if (w <= 12) return b('b3', 'Bloque 3: vuelta al déficit', 'Cenas ligeras y dormir de 7 a 8 horas.', 600, true);
+    if (w <= 16) return b('b4', 'Bloque 4: segundo empujón', 'Raciones recalculadas con vuestro peso de ahora; la proteína no baja.', 600, true);
+    if (w <= 20) return b('b5', 'Bloque 5: recta final', 'Platos con mucho volumen y una comida flexible a la semana.', 600, true);
+    if (w <= 24) return b('b6', 'Bloque 6: salida progresiva', 'Cada semana se come un poco más, hasta el mantenimiento.', 600 - 150 * (w - 20));
     return { k: 'fin', m: 'man', n: 'Mantenimiento', t: 'Plan terminado: los mismos hábitos, sin déficit.', def: 0 };
   }
 
@@ -103,9 +101,9 @@ const Menu = (() => {
     if (age < 18) why = 'Con menos de 18 años la app no aplica déficit.';
     else if (bmi < 18.5 || (gb && gb < 18.5)) why = 'Ese peso queda por debajo del rango saludable (IMC 18,5), así que la app no aplica déficit. Háblalo con un profesional.';
     else if (!b.goal || b.goal >= w) why = b.goal && b.goal < w + 0.5 ? 'Has llegado a tu objetivo: raciones de mantenimiento.' : 'Sin objetivo de bajar peso: raciones de mantenimiento.';
-    const want = why || info.type === 'fuerte' ? 0 : phase(d).def;
-    /* Suelo de seguridad: nunca por debajo de 1,2 × gasto en reposo + el entreno, ni más de un 20 % de déficit */
-    const target = Math.max(keep - want, keep * 0.8, bmr * 1.2 + ex);
+    const want = why || info.hike ? 0 : info.type === 'fuerte' ? Math.min(250, phase(d).def) : phase(d).def;
+    /* Suelo de seguridad: nunca por debajo de 1,1 × gasto en reposo + el entreno, ni más de un 25 % de déficit */
+    const target = Math.max(keep - want, keep * 0.75, bmr * 1.1 + ex);
     return { keep, target, want, cut: keep - target, prot: 1.8 * Math.min(w, 27 * h * h), why };
   }
 
@@ -130,11 +128,15 @@ const Menu = (() => {
       const mp = P ? Math.max(0.8, Math.min(1.5, (en.prot * (1 - share) - rest) / P)) : 1;
       const scale = (role, f) => all().forEach(m => Object.keys(m.ing).forEach(k => { if (FOODS[k][5] === role) m.ing[k] = Math.max(1, m.ing[k] * f); }));
       scale('P', mp);
+      /* Si aún falta proteína, se añade algo fácil antes de ajustar los hidratos */
+      const extra = {}; let low = en.prot * (1 - share) - all().reduce((a, m) => a + sum(m.ing, 2), 0);
+      [['skyr', 200], ['pavo', 100], ['skyr', 200]].forEach(([k, g]) => { if (low > 10) { extra[k] = (extra[k] || 0) + g; low -= g * FOODS[k][2] / 100; } });
+      if (Object.keys(extra).length) meals.push({ k: 'ext', n: 'Extra', dish: 'Repartido durante el día', ing: extra, notes: [] });
       const goal = en.target * (1 - share), C = all().reduce((a, m) => a + Object.keys(m.ing).reduce((q, k) => q + (FOODS[k][5] === 'C' ? m.ing[k] * FOODS[k][1] / 100 : 0), 0), 0), other = all().reduce((a, m) => a + sum(m.ing, 1), 0) - C;
       if (C) scale('C', Math.max(0.6, Math.min(Math.max(1.5, Math.min(2.4, en.target / 1700)), (goal - other) / C)));
-      let gap = goal - all().reduce((a, m) => a + sum(m.ing, 1), 0); const extra = {};
+      let gap = goal - all().reduce((a, m) => a + sum(m.ing, 1), 0);
       [['platano', 120], ['almendras', 20], ['pan', 80], ['avena', 50], ['nueces', 20], ['platano', 120], ['pan', 80], ['leche', 300], ['avena', 50], ['kiwi', 200], ['pan', 80], ['almendras', 20]].forEach(([k, g]) => { const c = g * FOODS[k][1] / 100; if (gap > c * 0.7) { extra[k] = (extra[k] || 0) + g; gap -= c; } });
-      if (Object.keys(extra).length) meals.push({ k: 'ext', n: 'Extra para llegar a tu energía', dish: 'Repartido durante el día', ing: extra, notes: [] });
+      if (Object.keys(extra).length && !get('ext')) meals.push({ k: 'ext', n: 'Extra', dish: 'Repartido durante el día', ing: extra, notes: [] });
     }
     all().forEach(m => Object.keys(m.ing).forEach(k => { m.ing[k] = round(k, m.ing[k]); }));
     const tot = j => all().reduce((a, m) => a + sum(m.ing, j), 0), fk = (en ? en.target : 1800) * fs;
@@ -165,7 +167,7 @@ const Menu = (() => {
       <p class="lab" style="margin-top:14px">Propuesta para esta semana</p><div class="seg" style="margin-bottom:6px">${STYLES.map((x, i) => `<button data-act="m-opt" data-v="${i}" aria-pressed="${i === o}">${x[0]}</button>`).join('')}</div><p class="small soft">${STYLES[o][1]} Toca cualquier plato para cambiarlo.</p>
       ${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(w, i), p = plan(d); return `<div class="card wday ${d === today() ? 'now' : ''}"><div class="mt"><b>${cap(fShort(d))} <span class="tag men">${TYPES[p.info.type]}</span></b><button data-act="m-day" data-d="${d}">Cantidades</button></div>${p.meals.filter(m => DISH[m.k]).map(m => `<button class="wm" data-act="m-edit" data-d="${d}" data-k="${m.k}"><span class="soft">${SHORT[m.k]}</span><span>${esc(m.dish)}${m.edited ? ' <span class="ed">cambiado</span>' : ''}</span></button>`).join('')}${p.meals.filter(m => m.k !== 'ext').reduce((q, m) => q.concat(m.k === 'pre' ? [`${m.n}: ${m.dish.toLowerCase()}.`] : m.notes.map(t => `${SHORT[m.k]}: ${t.charAt(0).toLowerCase() + t.slice(1)}`)), []).map(t => `<p class="small soft wn">${t}</p>`).join('')}</div>`; }).join('')}
       ${n ? `<button class="btn" data-act="m-reset" style="margin-bottom:14px">Deshacer ${n === 1 ? 'el cambio' : `los ${n} cambios`} de esta semana</button>` : ''}
-      <div class="card"><h3>Fases</h3><table style="margin-top:8px">${[['4 ene – 28 feb', 'Suave hasta la carrera'], ['1 – 7 mar', 'Semana de la carrera, sin déficit'], ['8 mar – 4 abr', 'Bloque 1: arranque'], ['5 abr – 2 may', 'Bloque 2: pérdida sostenida'], ['3 – 23 may', 'Bloque 3: gestión de la fatiga'], ['24 – 30 may', 'Semana de mantenimiento'], ['31 may – 27 jun', 'Bloque 4: segundo empujón'], ['28 jun – 25 jul', 'Bloque 5: recta final'], ['26 jul – 22 ago', 'Bloque 6: salida progresiva']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
+      <div class="card"><h3>Fases</h3><table style="margin-top:8px">${[['4 – 31 ene', 'Bloque 1: arranque'], ['1 – 28 feb', 'Bloque 2: pérdida sostenida'], ['1 – 7 mar', 'Semana de la carrera: mantenimiento, sin déficit'], ['8 – 28 mar', 'Bloque 3: vuelta al déficit'], ['29 mar – 25 abr', 'Bloque 4: segundo empujón'], ['26 abr – 23 may', 'Bloque 5: recta final'], ['24 may – 20 jun', 'Bloque 6: salida progresiva']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
       <details><summary>Hábitos del plan</summary><p>De 8.000 a 10.000 pasos al día, dormir de 7 a 8 horas, 1–2 cucharadas de aceite al día y evitar alcohol, zumos y refrescos azucarados.</p><p>Después de una comida especial, seguid con el menú normal: sin compensar ni saltarse comidas.</p><p>${AVISO}</p></details></div>`;
   }
   const SHORT = { des: 'Desayuno', med: 'Entre horas', com: 'Comida', cen: 'Cena' };
@@ -174,11 +176,10 @@ const Menu = (() => {
   function ideas(m, slot) { const i = SLOTS.findIndex(x => x[0] === slot), fit = [...new Set(WEEKS[m].map(w => w[i]).join('').split('').map(c => parseInt(c, 36)))]; return { fit, rest: DISH[slot].map((x, j) => j).filter(j => !fit.includes(j)) }; }
   const own = slot => { const seen = {}; return Object.values(items).filter(x => !x.deleted && x.t && x.id.startsWith('men:sw:') && x.id.endsWith(slot)).sort((a, b) => b.updated - a.updated).filter(x => !seen[x.t] && (seen[x.t] = 1)); };
   const TIPS = {
-    suave: ['Arroz, pasta, patata o pan en la comida y antes de los días fuertes.', 'Proteína en las cuatro comidas.', 'Si os quedáis con hambre tras correr, comed más: aquí manda el entreno.'],
     carrera: ['Platos conocidos y fáciles de digerir: nada nuevo.', 'Más arroz, pasta y patata de jueves a sábado.', 'El sábado, cena temprana y sencilla.'],
-    b1: ['Proteína clara en cada comida y mucha verdura.', 'Una o dos piezas de fruta al día.', 'Hidratos en las comidas cercanas a la actividad.'],
+    b1: ['Los días de series o tirada, no recortéis el hidrato de la comida ni el de después.', 'Proteína clara en cada comida y mucha verdura.', 'Una o dos piezas de fruta al día.', 'Hidratos en las comidas cercanas a la actividad.'],
     b2: ['En descanso, doble de verdura en vez del hidrato de la comida.', 'Si algo os hincha: calabacín, zanahoria, patata cocida o judía verde.'],
-    b3: ['Cenas ligeras con pescado, tortilla o caldo.', 'Si estáis muy cansados o con mucha hambre, comed como en la semana de mantenimiento.'],
+    b3: ['Cenas ligeras con pescado, tortilla o caldo.', 'Si estáis muy cansados o con mucha hambre, tomaos unos días de mantenimiento, como en la semana de la carrera.'],
     man: ['Más arroz, patata, avena y fruta, no bollería.', 'Un buen momento para platos que os apetecían.'],
     b4: ['Raciones de hidrato algo menores; la proteína, igual.', 'Verdura abundante para quedar saciados.'],
     b5: ['Platos de mucho volumen: caldos, cremas sin nata, verdura cocida, pescado blanco.', 'Una comida flexible a la semana, sin compensar al día siguiente.'],
