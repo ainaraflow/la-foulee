@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v12';
+const APP_VERSION = '2027-01-01 · v13';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -47,6 +47,8 @@ const store = {
 };
 const byId = {}; SESSIONS.forEach(s => { byId[s.id] = s; });
 
+/* nombre, fondo, acento, ¿oscuro? */
+const THEMES = { medianoche: ['Medianoche', '#1B315F', '#F4D9AE', true], noche: ['Azul noche', '#101C38', '#A9CCFF', true], grafito: ['Grafito', '#1E2127', '#F0DCC0', true], cielo: ['Cielo', '#E4EDF9', '#1F3F86', false], clara: ['Claro', '#E9EEF5', '#2F55D4', false] };
 let me, other, items, cfg, partner;
 function loadProfile() {
   me = store.get('me', null);
@@ -54,7 +56,8 @@ function loadProfile() {
   if (!me) return;
   other = me === 'ainara' ? 'mikel' : 'ainara';
   items = cleanItems(store.get(me + '.items', {}));
-  cfg = Object.assign({ remind: '18:00', sharePulse: false, planner: me === 'ainara', theme: me === 'ainara' ? 'rosa' : 'clara' }, store.get(me + '.cfg', {}));
+  cfg = Object.assign({ remind: '18:00', sharePulse: false, planner: me === 'ainara', theme: me === 'ainara' ? 'medianoche' : 'clara' }, store.get(me + '.cfg', {}));
+  if (!THEMES[cfg.theme]) cfg.theme = me === 'ainara' ? 'medianoche' : 'clara';
   partner = store.get(me + '.partner', null) || { items: {}, when: 0 };
   partner.items = cleanItems(partner.items);
 }
@@ -559,7 +562,7 @@ function viewAjustes() {
   const has = !!token(), link = cfg.shareGist ? 'https://gist.github.com/' + cfg.shareGist : '';
   return `<h1>Ajustes</h1>
   <div class="card"><h3>Quién usa este móvil</h3><p class="small soft" style="margin:4px 0 10px">Cada perfil guarda sus datos por separado.</p><div class="seg" style="margin:0">${Object.keys(PEOPLE).map(p => `<button data-act="iam" data-v="${p}" aria-pressed="${p === me}">${PEOPLE[p]}</button>`).join('')}</div></div>
-  <div class="card"><h3>Aspecto</h3><p class="small soft" style="margin:4px 0 10px">Solo cambia en este dispositivo.</p><div class="seg">${[['rosa', 'Noche rosa'], ['clara', 'Claro']].map(x => `<button data-act="theme" data-v="${x[0]}" aria-pressed="${cfg.theme === x[0]}">${x[1]}</button>`).join('')}</div><button class="btn" data-act="planner" aria-pressed="${!!cfg.planner}">${cfg.planner ? '✓ Planificador «Mi día» activado' : 'Activar el planificador «Mi día»'}</button></div>
+  <div class="card"><h3>Aspecto</h3><p class="small soft" style="margin:4px 0 10px">Solo cambia en este dispositivo.</p><div class="skins">${Object.keys(THEMES).map(k => `<button data-act="theme" data-v="${k}" aria-pressed="${cfg.theme === k}"><i style="--a:${THEMES[k][1]};--b:${THEMES[k][2]}" aria-hidden="true"></i>${THEMES[k][0]}</button>`).join('')}</div><button class="btn" data-act="planner" aria-pressed="${!!cfg.planner}">${cfg.planner ? '✓ Planificador «Mi día» activado' : 'Activar el planificador «Mi día»'}</button></div>
   <div class="card"><h3>Sincronización</h3>
     ${has ? `<p class="small" style="margin:6px 0 12px">${syncMsg ? esc(syncMsg) : cfg.lastSync ? 'Última vez: ' + esc(new Date(cfg.lastSync).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })) : 'Token guardado en este dispositivo.'}</p>
       <button class="btn main" data-act="sync" ${syncing ? 'disabled' : ''}>${syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button><button class="btn danger" data-act="askuntoken">Quitar el token de este móvil</button>`
@@ -715,7 +718,7 @@ async function checkUpdate() {
 }
 
 /* ───────── render y eventos ───────── */
-function paint() { const t = me && cfg.theme === 'rosa' ? 'rosa' : 'clara'; document.documentElement.dataset.theme = t; $('meta[name=theme-color]').content = t === 'rosa' ? '#2A0B18' : '#E9EEF5'; }
+function paint() { const t = me ? cfg.theme : 'clara', h = document.documentElement; h.dataset.theme = t; if (THEMES[t][3]) h.dataset.skin = 'oscuro'; else delete h.dataset.skin; $('meta[name=theme-color]').content = THEMES[t][1]; }
 function render() {
   paint();
   if (!me) {
