@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v11';
+const APP_VERSION = '2027-01-01 · v12';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -54,7 +54,7 @@ function loadProfile() {
   if (!me) return;
   other = me === 'ainara' ? 'mikel' : 'ainara';
   items = cleanItems(store.get(me + '.items', {}));
-  cfg = Object.assign({ remind: '18:00', sharePulse: false }, store.get(me + '.cfg', {}));
+  cfg = Object.assign({ remind: '18:00', sharePulse: false, planner: me === 'ainara', theme: me === 'ainara' ? 'rosa' : 'clara' }, store.get(me + '.cfg', {}));
   partner = store.get(me + '.partner', null) || { items: {}, when: 0 };
   partner.items = cleanItems(partner.items);
 }
@@ -65,6 +65,7 @@ const num = (v, a, b) => { const n = typeof v === 'number' ? v : NaN; return n >
 const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
 function cleanItem(id, r) {
   if (r && typeof r === 'object' && id.startsWith('cam:')) return ViaJacobi.cleanItem(id, r);
+  if (r && typeof r === 'object' && id.startsWith('pl:')) return MiDia.cleanItem(id, r);
   if (r && typeof r === 'object' && /^(men|bio|body):/.test(id)) return Menu.cleanItem(id, r);
   if (!r || typeof r !== 'object' || !/^(st|run|tcf|err|str):[\w-]{1,60}$/.test(id)) return null;
   const o = { id, updated: num(r.updated, 0, 9e15) || 0 };
@@ -558,6 +559,7 @@ function viewAjustes() {
   const has = !!token(), link = cfg.shareGist ? 'https://gist.github.com/' + cfg.shareGist : '';
   return `<h1>Ajustes</h1>
   <div class="card"><h3>Quién usa este móvil</h3><p class="small soft" style="margin:4px 0 10px">Cada perfil guarda sus datos por separado.</p><div class="seg" style="margin:0">${Object.keys(PEOPLE).map(p => `<button data-act="iam" data-v="${p}" aria-pressed="${p === me}">${PEOPLE[p]}</button>`).join('')}</div></div>
+  <div class="card"><h3>Aspecto</h3><p class="small soft" style="margin:4px 0 10px">Solo cambia en este dispositivo.</p><div class="seg">${[['rosa', 'Noche rosa'], ['clara', 'Claro']].map(x => `<button data-act="theme" data-v="${x[0]}" aria-pressed="${cfg.theme === x[0]}">${x[1]}</button>`).join('')}</div><button class="btn" data-act="planner" aria-pressed="${!!cfg.planner}">${cfg.planner ? '✓ Planificador «Mi día» activado' : 'Activar el planificador «Mi día»'}</button></div>
   <div class="card"><h3>Sincronización</h3>
     ${has ? `<p class="small" style="margin:6px 0 12px">${syncMsg ? esc(syncMsg) : cfg.lastSync ? 'Última vez: ' + esc(new Date(cfg.lastSync).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })) : 'Token guardado en este dispositivo.'}</p>
       <button class="btn main" data-act="sync" ${syncing ? 'disabled' : ''}>${syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button><button class="btn danger" data-act="askuntoken">Quitar el token de este móvil</button>`
@@ -620,7 +622,7 @@ async function writeGist(key, g, name, desc, data) {
 const sameItems = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => b[x] && JSON.stringify(a[x]) === JSON.stringify(b[x])); };
 function shareItems() {
   const out = {};
-  Object.values(items).forEach(i => { if (i.deleted || /^(bio|body):/.test(i.id)) return; const o = Object.assign({}, i); delete o.note; delete o.rule; if (!cfg.sharePulse) delete o.pulse; out[i.id] = o; });
+  Object.values(items).forEach(i => { if (i.deleted || /^(bio|body|pl):/.test(i.id)) return; const o = Object.assign({}, i); delete o.note; delete o.rule; if (!cfg.sharePulse) delete o.pulse; out[i.id] = o; });
   return cleanItems(out);
 }
 async function readPartner() {
@@ -713,7 +715,9 @@ async function checkUpdate() {
 }
 
 /* ───────── render y eventos ───────── */
+function paint() { const t = me && cfg.theme === 'rosa' ? 'rosa' : 'clara'; document.documentElement.dataset.theme = t; $('meta[name=theme-color]').content = t === 'rosa' ? '#2A0B18' : '#E9EEF5'; }
 function render() {
+  paint();
   if (!me) {
     $('#tabs').hidden = true;
     $('#main').innerHTML = `<div class="who"><h1>La Foulée</h1><p>El TCF el 27 de febrero y el 10K el 7 de marzo. ¿Quién va a usar este móvil?</p>${Object.keys(PEOPLE).map((p, i) => `<button class="btn main ${i ? 'run' : 'tcf'}" data-act="iam" data-v="${p}">${PEOPLE[p]}</button>`).join('')}</div>`; return;
@@ -721,7 +725,7 @@ function render() {
   $('#tabs').hidden = false;
   const dot = dueToday().length > 0;
   $('#tabs').innerHTML = TABS.map(t => `<button data-act="tab" data-t="${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${SVG(t[2])}${t[1]}${t[0] === 'hoy' && dot ? '<span class="dot" role="img" aria-label="Hay sesiones pendientes hoy"></span>' : ''}</button>`).join('');
-  $('#main').innerHTML = `<div class="topbar"><span>La Foulée</span><button data-act="tab" data-t="ajustes" ${tab === 'ajustes' ? 'aria-current="page"' : ''}>${SVG('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')}Ajustes</button></div>` + { hoy: viewHoy, semanas: viewSemanas, registrar: viewRegistrar, progreso: viewProgreso, menu: Menu.view, viajacobi: ViaJacobi.view, ajustes: viewAjustes }[tab]();
+  $('#main').innerHTML = `<div class="topbar"><span>La Foulée</span><button data-act="tab" data-t="ajustes" ${tab === 'ajustes' ? 'aria-current="page"' : ''}>${SVG('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')}Ajustes</button></div>` + { hoy: cfg.planner ? () => MiDia.view(viewHoy) : viewHoy, semanas: viewSemanas, registrar: viewRegistrar, progreso: viewProgreso, menu: Menu.view, viajacobi: ViaJacobi.view, ajustes: viewAjustes }[tab]();
   if (tab === 'viajacobi') ViaJacobi.mount();
 }
 /* Para refrescos en segundo plano: no pisa lo que se está escribiendo ni cierra desplegables */
@@ -734,7 +738,7 @@ function softRender() {
 const confirmSheet = (title, text, btn, act) => openSheet(title, `<p>${esc(text)}</p><button class="btn main" data-act="${act}">${esc(btn)}</button><button class="btn" data-act="close">Cancelar</button>`);
 
 const ACT = {
-  tab(b) { tab = b.dataset.t; if (tab === 'semanas') week = null; viewWho = null; allOf = {}; Menu.reset(); render(); scrollTo(0, 0); },
+  tab(b) { tab = b.dataset.t; if (tab === 'semanas') week = null; viewWho = null; allOf = {}; Menu.reset(); MiDia.reset(); render(); scrollTo(0, 0); },
   close() { if (ViaJacobi.close()) return; const k = form && form.kind === 'str'; closeSheet(); if (k) render(); },
   tick(b) { const k = b.dataset.k; form.done[k] = !form.done[k]; b.setAttribute('aria-pressed', form.done[k]); strCount(); saveStr(); },
   finish() { if (!saveStr()) return; const s = form.s; setState(s, { status: 'done' }); closeSheet(); render(); toast('Sesión guardada'); },
@@ -771,6 +775,7 @@ const ACT = {
   askuntoken() { confirmSheet('Quitar el token', 'Este móvil dejará de sincronizar. Tus datos no se borran, ni aquí ni en GitHub.', 'Quitar', 'untoken'); },
   untoken() { store.del(me + '.token'); syncMsg = ''; closeSheet(); render(); toast('Token quitado'); },
   sync() { sync(true); },
+  theme(b) { cfg.theme = b.dataset.v; saveCfg(); render(); }, planner() { cfg.planner = !cfg.planner; saveCfg(); render(); },
   pulse() { cfg.sharePulse = !cfg.sharePulse; saveCfg(); softRender(); queueSync(); },
   async sharelink() {
     const u = 'https://gist.github.com/' + cfg.shareGist;
@@ -790,7 +795,7 @@ const ACT = {
 };
 document.addEventListener('click', e => {
   if (e.target.id === 'sheet') return form ? null : ACT.close();
-  const b = e.target.closest('[data-act]'); if (b && b.dataset.act.startsWith('v-')) return ViaJacobi.act[b.dataset.act.slice(2)](b); if (b && b.dataset.act.startsWith('m-')) return Menu.act[b.dataset.act.slice(2)](b); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b);
+  const b = e.target.closest('[data-act]'); if (b && b.dataset.act.startsWith('v-')) return ViaJacobi.act[b.dataset.act.slice(2)](b); if (b && b.dataset.act.startsWith('d-')) return MiDia.act[b.dataset.act.slice(2)](b); if (b && b.dataset.act.startsWith('m-')) return Menu.act[b.dataset.act.slice(2)](b); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b);
 });
 document.addEventListener('input', e => { if (form && form.kind === 'run' && $('#sheet').contains(e.target)) calc(); });
 document.addEventListener('change', e => {

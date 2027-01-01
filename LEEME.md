@@ -1,6 +1,6 @@
 # La Foulée: puesta en marcha
 
-Versión que debe aparecer en Ajustes: **2027-01-01 · v11**
+Versión que debe aparecer en Ajustes: **2027-01-01 · v12**
 
 ## A. Publicar la app (solo Ainara, desde el ordenador)
 
@@ -47,6 +47,8 @@ A partir de ahí se actualiza al abrir la app. Se comparten fechas, estados, pun
 **ViaJacobi** usa esos mismos enlaces, pero es un plan común: las fechas, notas, precios y etapas que cambie uno le llegan al otro. Si los dos cambiáis lo mismo, queda lo último.
 
 **Menú:** los platos y la lista de la compra también son comunes. El peso, las medidas y los datos personales solo van a la copia privada de cada uno, nunca al enlace compartido.
+
+**Mi día** (tareas, hábitos, metas y diario) solo va a tu copia privada. Se activa o se quita en Ajustes > Aspecto, igual que el tema de color.
 
 ## E. Recordatorio diario
 

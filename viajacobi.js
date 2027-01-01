@@ -252,5 +252,5 @@ addEventListener('resize', () => { const el = document.querySelector('#sheet .ma
 function cleanItem(id, r) { const k = id.slice(4); if (!KEY.test(k) || !(r.updated >= 0 && r.updated < 9e15)) return null; const v = cleanVal(k, r.v === undefined ? null : r.v); return v === undefined ? null : { id, updated: r.updated, v }; }
 /* Etapa prevista para una fecha: la usa el menú */
 function dayOn(d) { for (const t of trips()) { const i = t.date ? diff(t.date, d) : -1; if (i >= 0 && i < t.days.length) return t.days[i]; } return null; }
-return { view, mount, today14, close, act, cleanItem, dayOn };
+return { view, mount, today14, close, act, cleanItem, dayOn, progress() { const ds = days(); return [ds.filter(done).reduce((a, d) => a + d.km, 0), ds.reduce((a, d) => a + d.km, 0)]; } };
 })();
