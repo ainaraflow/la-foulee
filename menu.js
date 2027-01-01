@@ -155,11 +155,11 @@ const Menu = (() => {
     if (c && cons(c, b) && cons(b, a) && phase(a.k).k === 'plan' && phase(a.k).def && en && en.cut > 20 && c.v - a.v < 0.5) return 'Dos semanas casi sin cambios. El plan propone añadir 2.000 pasos al día o quitar un puñado de hidrato. Si estás cansado o duermes mal, mejor espera.';
     return '';
   }
-  function viewMedidas() {
+  /* Cifras y gráficos: los usan Medidas y Progreso */
+  function metrics() {
     const bs = bodies(), b = bio(), ws = weekly(), lw = bs.filter(x => x.w), fat = bs.filter(x => x.w && x.fat), mus = bs.filter(x => x.mus), wa = bs.filter(x => x.waist), dl = (f, l, u) => { const v = l - f; return Math.abs(v) < 0.05 ? 'sin cambios' : `${v > 0 ? '+' : '−'}${fNum(Math.round(Math.abs(v) * 10) / 10)} ${u} desde el inicio`; };
     const stat = (n, v, s) => `<div class="card"><div class="soft small">${n}</div><div class="big num" style="font-size:25px">${v}</div><div class="small soft">${s}</div></div>`, r1 = x => fNum(Math.round(x * 10) / 10), L = a => a[a.length - 1];
-    let h = `<button class="btn main men" data-act="m-body" style="margin-bottom:14px">Apuntar peso y medidas</button>`;
-    const ad = advice(); if (ad) h += `<div class="note">${ad}</div>`;
+    let h = ''; const ad = advice(); if (ad) h += `<div class="note">${ad}</div>`;
     const st = []; if (ws.length) st.push(stat('Peso, media semanal', r1(L(ws).v) + ' kg', dl(ws[0].v, L(ws).v, 'kg'))); if (wa.length) st.push(stat('Cintura', r1(L(wa).waist) + ' cm', dl(wa[0].waist, L(wa).waist, 'cm')));
     const fk = x => x.w * x.fat / 100; if (fat.length) st.push(stat('Grasa', r1(fk(L(fat))) + ' kg', dl(fk(fat[0]), fk(L(fat)), 'kg'))); if (mus.length) st.push(stat('Músculo', r1(L(mus).mus) + ' kg', dl(mus[0].mus, L(mus).mus, 'kg')));
     if (st.length) h += `<div class="two">${st.join('')}</div>`; else h += '<p class="soft">Pésate en ayunas 2 o 3 veces por semana y mide la cintura cada dos semanas. Cuenta la media, no el dato de un día.</p>';
@@ -168,6 +168,14 @@ const Menu = (() => {
     const comp = [{ name: 'Grasa', color: '#D9730D', pts: fat.map(x => ({ x: x.date, y: fk(x), t: r1(fk(x)) + ' kg' })) }, { name: 'Músculo', color: '#7A4BD0', pts: mus.map(x => ({ x: x.date, y: x.mus, t: r1(x.mus) + ' kg' })) }].filter(s => s.pts.length);
     if (comp.length) h += chart('Grasa y músculo (kg)', comp, 'kg') + '<p class="small soft">Las básculas de casa estiman la grasa y el músculo, y cambian con el agua y la comida. Mira la tendencia de un mes, siempre con la misma báscula. Los pesos que levantas, en Progreso, son otra buena pista.</p>';
     if (wa.length) h += chart('Cintura (cm)', [{ name: 'Cintura', color: '#0B7F87', pts: wa.map(x => ({ x: x.date, y: x.waist, t: r1(x.waist) + ' cm' })) }], 'cm');
+    return h;
+  }
+  const bodyBtn = `<button class="btn main men" data-act="m-body" style="margin-bottom:14px">Apuntar peso y medidas</button>`;
+  /* En Progreso: solo lo tuyo */
+  const progress = () => `<h2>Peso y medidas</h2>${metrics()}${bodyBtn}<p class="small soft">Solo lo ves tú. Para corregir un registro, ve a Menú > Medidas.</p>`;
+  function viewMedidas() {
+    const bs = bodies(), b = bio(), r1 = x => fNum(Math.round(x * 10) / 10);
+    let h = bodyBtn + metrics();
     if (bs.length) h += `<h2>Registros</h2><div class="card">${bs.slice().reverse().slice(0, 30).map(x => `<button class="item men" data-act="m-body" data-d="${x.date}"><span class="txt"><b>${cap(fShort(x.date))}</b><span class="sub">${[x.w && r1(x.w) + ' kg', x.waist && 'cintura ' + r1(x.waist) + ' cm', x.fat && 'grasa ' + r1(x.fat) + ' %', x.mus && 'músculo ' + r1(x.mus) + ' kg'].filter(Boolean).join(', ')}</span></span><span class="soft">Editar</span></button>`).join('')}</div>`;
     return h + `<h2>Mis datos</h2><div class="card"><p class="small soft">Sirven para calcular tus raciones. Solo los ves tú: no salen en el enlace que compartes.</p>
       <div class="f"><span class="lab">Sexo (para la fórmula)</span><div class="pick"><button data-act="m-sex" data-v="m" aria-pressed="${!!b && b.sex === 'm'}">Mujer</button><button data-act="m-sex" data-v="h" aria-pressed="${!!b && b.sex === 'h'}">Hombre</button></div></div>
@@ -210,5 +218,5 @@ const Menu = (() => {
       const e = energy(today(), dayInfo(today())); toast(e && /IMC|18 años/.test(e.why) ? e.why : nowW() ? 'Raciones adaptadas a ti' : 'Guardado. Ahora apunta tu peso.');
     }
   };
-  return { view, todayHtml, act, cleanItem, plan, energy, dayInfo, phase, reset() { day = null; } };
+  return { view, todayHtml, progress, act, cleanItem, plan, energy, dayInfo, phase, reset() { day = null; } };
 })();

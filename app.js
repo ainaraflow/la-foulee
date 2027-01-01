@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v7';
+const APP_VERSION = '2027-01-01 · v8';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -543,6 +543,7 @@ function viewProgreso() {
   h += `<div class="card"><h3>Fuerza: pesos</h3>${Object.keys(loads).length ? `<table style="margin-top:8px"><tr><th>Ejercicio</th><th>Primero</th><th>Último</th><th>Máximo</th></tr>${Object.keys(loads).map(k => `<tr><td>${esc(EX[k][1])}</td><td class="num">${kg(loads[k][0])}</td><td class="num">${kg(loads[k][loads[k].length - 1])}</td><td class="num">${kg(Math.max(...loads[k]))}</td></tr>`).join('')}</table>` : empty('Apunta los kg en una sesión de fuerza para ver cómo suben.')}</div>`;
   const errs = list(who, 'err'), cs = ERROR_CAUSES.map(c => [c, errs.filter(e => e.cause === c).length]).sort((x, y) => y[1] - x[1]), mx = cs[0][1];
   h += `<div class="card"><h3>Causas de error</h3>${mx ? cs.map(c => `<div class="hb"><span>${c[0]}</span><span><div style="width:${c[1] / mx * 100}%"></div></span><b class="num">${c[1]}</b></div>`).join('') : empty('Aún no hay errores apuntados.')}</div>`;
+  if (who === me) h += Menu.progress();
   if (who !== me) {
     const last = list(who, 'run').concat(list(who, 'tcf'), list(who, 'str')).sort((x, y) => x.date < y.date ? 1 : -1).slice(0, 12);
     h += `<h2>Resultados de ${PEOPLE[who]}</h2><div class="card">${last.length ? last.map(r => `<div class="item ${r.id.split(':')[0]}"><span class="txt"><b>${cap(fShort(r.date))}: ${esc(r.session ? byId[r.session].title : r.type)}</b><span class="sub">${esc(resText(r) || r.type)}</span></span></div>`).join('') : empty('Aún no ha registrado resultados.')}</div>`;
