@@ -28,14 +28,15 @@ button{cursor:pointer;touch-action:manipulation}
 
 /* pista: las dos metas a la misma escala de tiempo */
 .track{margin:0 0 18px}
-.lane{margin-top:10px}
-.lane-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}
+.lane{margin-top:14px;padding-bottom:10px}
+.lane-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
 .lane-top b{font-family:var(--round);font-size:22px;white-space:nowrap}
 .bar{height:22px;border-radius:11px;position:relative;background:#DCE3EE}
 .bar .way{position:absolute;left:0;top:0;bottom:0;border-radius:11px 0 0 11px;background:var(--c-bg)}
 .bar .gone{position:absolute;left:0;top:0;bottom:0;border-radius:11px;background:var(--c)}
 .bar .flag{position:absolute;top:-3px;bottom:-3px;width:10px;border:1px solid var(--ink);background:repeating-conic-gradient(var(--ink) 0 25%,#fff 0 50%) 0 0/8px 8px}
-.bar .me{position:absolute;top:-4px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:#fff;border:7px solid var(--c)}
+.bar .me{position:absolute;top:-11px;width:44px;height:44px;margin-left:-22px}
+.bar .me svg{display:block;width:44px;height:44px}
 .tcf{--c:var(--tcf);--c-bg:var(--tcf-bg)} .run{--c:var(--run);--c-bg:var(--run-bg)}
 
 /* tarjetas */

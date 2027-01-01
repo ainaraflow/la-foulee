@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-01 · v3';
+const APP_VERSION = '2027-01-01 · v4';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -220,13 +220,17 @@ function sessionCard(s) {
 const rulesHtml = open => `<details ${open ? 'open' : ''}><summary>Reglas de oro para el día del examen</summary>${GOLDEN_RULES.map(r => `<p><b>${esc(r[0])}:</b> ${md(r[1])}</p>`).join('')}</details>`;
 
 /* ───────── HOY ───────── */
+const BADGE = {
+  tcf: '<svg viewBox="0 0 44 44"><defs><clipPath id="fr"><circle cx="22" cy="22" r="17"/></clipPath></defs><circle cx="22" cy="22" r="22" fill="#fff"/><circle cx="22" cy="22" r="20" fill="#2F55D4"/><g clip-path="url(#fr)"><path fill="#1F3FA8" d="M0 0h16.4v44H0z"/><path fill="#fff" d="M16.4 0h11.2v44H16.4z"/><path fill="#E0322F" d="M27.6 0H44v44H27.6z"/></g><circle cx="22" cy="22" r="18" fill="none" stroke="#fff" stroke-width="2"/></svg>',
+  run: '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="#fff"/><circle cx="22" cy="22" r="20" fill="#C8442B"/><g transform="translate(3.6 3.2) scale(.0725)" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="42"><path d="M288 196 238 306M238 306l84 28-18 90M238 306l-42 78-92-6"/><path stroke-width="34" d="M282 206l-78-12-44 62M284 208l50 54 64-30"/><circle cx="326" cy="122" r="44" fill="#fff" stroke="none"/></g></svg>'
+};
 function lane(cls, name, date) {
   const total = diff(PLAN_START, RACE_DATE), t = today(), left = diff(t, date);
   const end = diff(PLAN_START, date) / total * 100, pos = Math.max(0, Math.min(end, diff(PLAN_START, t) / total * 100));
   const txt = left > 1 ? `${left} días` : left === 1 ? 'Mañana' : left === 0 ? 'Es hoy' : 'Completado';
-  const clamp = `clamp(15px, ${pos.toFixed(2)}%, calc(100% - 15px))`;
+  const clamp = `clamp(20px, ${pos.toFixed(2)}%, calc(100% - 20px))`;
   return `<div class="lane ${cls}"><div class="lane-top"><span><strong>${name}</strong> <span class="soft">${fShort(date)}</span></span><b class="num">${txt}</b></div>
-    <div class="bar" aria-hidden="true"><div class="way" style="width:${end.toFixed(2)}%"></div><div class="gone" style="width:${clamp}"></div><div class="flag" style="left:calc(${end.toFixed(2)}% - 10px)"></div><div class="me" style="left:${clamp}"></div></div></div>`;
+    <div class="bar" aria-hidden="true"><div class="way" style="width:${end.toFixed(2)}%"></div><div class="gone" style="width:${clamp}"></div><div class="flag" style="left:calc(${end.toFixed(2)}% - 10px)"></div><div class="me" style="left:${clamp}">${BADGE[cls]}</div></div></div>`;
 }
 const overdue = () => SESSIONS.filter(s => counts(s) && state(me, s).status === 'pending' && state(me, s).date < today()).sort(order(me));
 const dueToday = () => onDate(me, today()).filter(s => !s.optional && state(me, s).status === 'pending');
