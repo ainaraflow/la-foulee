@@ -1,6 +1,6 @@
 # La Foulée: puesta en marcha
 
-Versión que debe aparecer en Ajustes: **2027-01-02 · v14**
+Versión que debe aparecer en Ajustes: **2027-01-02 · v15**
 
 ## A. Publicar la app (solo Ainara, desde el ordenador)
 
@@ -48,7 +48,7 @@ A partir de ahí se actualiza al abrir la app. Se comparten fechas, estados, pun
 
 **Menú:** los platos y la lista de la compra también son comunes. El peso, las medidas y los datos personales solo van a la copia privada de cada uno, nunca al enlace compartido.
 
-**Mi cuaderno** (tareas, hábitos, metas, logros y diario) solo va a tu copia privada. Las fotos de la semana se quedan en cada dispositivo: no se sincronizan ni entran en la copia JSON. Se activa o se quita en Ajustes > Aspecto, igual que el tema de color.
+**Mi cuaderno** (tareas, hábitos, metas, lecturas, discos, piano, logros y diario) solo va a tu copia privada. Las fotos de la semana se quedan en cada dispositivo: no se sincronizan ni entran en la copia JSON. Se activa o se quita en Ajustes > Aspecto, igual que el tema de color.
 
 ## E. Recordatorio diario
 
