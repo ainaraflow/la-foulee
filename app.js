@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-02 · v17';
+const APP_VERSION = '2027-01-02 · v18';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -191,6 +191,8 @@ const TABS = [
   ['menu', 'Menú', '<path d="M7 3v7a2.5 2.5 0 0 1-5 0V3M4.5 3v18M17 21V3c-3 1-4.500 4-4.500 8H17"/>'],
   ['viajacobi', 'ViaJacobi', '<path d="M12 20 4.5 12.5a8 8 0 0 1 15 0zM12 20V6M12 20 8 7M12 20l4-13M9 20h6"/>']
 ];
+/* Con el cuaderno: Semana y Mi año reúnen sus pantallas, y Registrar sube a la barra de arriba */
+const TABS_CUA = TABS.map(t => t[0] === 'semanas' ? ['semanas', 'Semana', t[2]] : t[0] === 'registrar' ? ['ano', 'Mi año', '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>'] : t);
 let toastT;
 function toast(t) { const el = $('#toast'); el.innerHTML = `<span>${esc(t)}</span>`; clearTimeout(toastT); toastT = setTimeout(() => { el.innerHTML = ''; }, 2600); }
 const openSheet = (title, html) => {
@@ -564,7 +566,7 @@ function viewAjustes() {
   const has = !!token(), link = cfg.shareGist ? 'https://gist.github.com/' + cfg.shareGist : '';
   return `<h1>Ajustes</h1>
   <div class="card"><h3>Quién usa este móvil</h3><p class="small soft" style="margin:4px 0 10px">Cada perfil guarda sus datos por separado.</p><div class="seg" style="margin:0">${Object.keys(PEOPLE).map(p => `<button data-act="iam" data-v="${p}" aria-pressed="${p === me}">${PEOPLE[p]}</button>`).join('')}</div></div>
-  <div class="card"><h3>Aspecto</h3><p class="small soft" style="margin:4px 0 10px">Solo cambia en este dispositivo.</p><div class="skins">${Object.keys(THEMES).map(k => `<button data-act="theme" data-v="${k}" aria-pressed="${cfg.theme === k}"><i style="--a:${THEMES[k][1]};--b:${THEMES[k][2]}" aria-hidden="true"></i>${THEMES[k][0]}</button>`).join('')}</div><button class="btn" data-act="planner" aria-pressed="${!!cfg.planner}">${cfg.planner ? '✓ Mi cuaderno activado' : 'Activar mi cuaderno'}</button></div>
+  <div class="card"><h3>Aspecto</h3><p class="small soft" style="margin:4px 0 10px">Solo cambia en este dispositivo.</p><div class="skins">${Object.keys(THEMES).map(k => `<button data-act="theme" data-v="${k}" aria-pressed="${cfg.theme === k}"><i style="--a:${THEMES[k][1]};--b:${THEMES[k][2]}" aria-hidden="true"></i>${THEMES[k][0]}</button>`).join('')}</div><button class="btn" data-act="planner" aria-pressed="${!!cfg.planner}">${cfg.planner ? '✓ Mi cuaderno activado' : 'Activar mi cuaderno'}</button>${cfg.planner ? MiDia.settings() : ''}</div>
   <div class="card"><h3>Sincronización</h3>
     ${has ? `<p class="small" style="margin:6px 0 12px">${syncMsg ? esc(syncMsg) : cfg.lastSync ? 'Última vez: ' + esc(new Date(cfg.lastSync).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })) : 'Token guardado en este dispositivo.'}</p>
       <button class="btn main" data-act="sync" ${syncing ? 'disabled' : ''}>${syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button><button class="btn danger" data-act="askuntoken">Quitar el token de este móvil</button>`
@@ -729,10 +731,10 @@ function render() {
   }
   $('#tabs').hidden = false;
   const dot = dueToday().length > 0;
-  $('#tabs').innerHTML = TABS.map(t => `<button data-act="tab" data-t="${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${SVG(t[2])}${t[1]}${t[0] === 'hoy' && dot ? '<span class="dot" role="img" aria-label="Hay sesiones pendientes hoy"></span>' : ''}</button>`).join('');
-  $('#main').innerHTML = `<div class="topbar"><span>La Foulée</span><button data-act="tab" data-t="ajustes" ${tab === 'ajustes' ? 'aria-current="page"' : ''}>${SVG('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')}Ajustes</button></div>` + { hoy: cfg.planner ? () => MiDia.view(viewHoy) : viewHoy, semanas: viewSemanas, registrar: viewRegistrar, progreso: viewProgreso, menu: Menu.view, viajacobi: ViaJacobi.view, ajustes: viewAjustes }[tab]();
-  document.body.classList.toggle('ancho', tab === 'hoy' && !!cfg.planner);
-  if (tab === 'hoy' && cfg.planner) MiDia.mount();
+  $('#tabs').innerHTML = (cfg.planner ? TABS_CUA : TABS).map(t => `<button data-act="tab" data-t="${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${SVG(t[2])}${t[1]}${t[0] === 'hoy' && dot ? '<span class="dot" role="img" aria-label="Hay sesiones pendientes hoy"></span>' : ''}</button>`).join('');
+  $('#main').innerHTML = `<div class="topbar"><span>La Foulée</span>${cfg.planner ? `<button data-act="tab" data-t="registrar" ${tab === 'registrar' ? 'aria-current="page"' : ''}>${SVG(TABS[2][2])}Registrar</button>` : ''}<button data-act="tab" data-t="ajustes" ${tab === 'ajustes' ? 'aria-current="page"' : ''}>${SVG('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')}Ajustes</button></div>` + { hoy: cfg.planner ? MiDia.view : viewHoy, semanas: cfg.planner ? MiDia.view : viewSemanas, ano: MiDia.view, registrar: viewRegistrar, progreso: viewProgreso, menu: Menu.view, viajacobi: ViaJacobi.view, ajustes: viewAjustes }[tab]();
+  document.body.classList.toggle('ancho', !!cfg.planner && (tab === 'semanas' || tab === 'ano'));
+  if (cfg.planner && ['hoy', 'semanas', 'ano'].includes(tab)) MiDia.mount();
   if (tab === 'viajacobi') ViaJacobi.mount();
 }
 /* Para refrescos en segundo plano: no pisa lo que se está escribiendo ni cierra desplegables */
