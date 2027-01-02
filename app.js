@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2027-01-02 · v15';
+const APP_VERSION = '2027-01-02 · v17';
 
 /* ───────── utilidades ───────── */
 const PEOPLE = { ainara: 'Ainara', mikel: 'Mikel' };
@@ -55,7 +55,7 @@ function loadProfile() {
   if (!PEOPLE[me]) me = null;
   if (!me) return;
   other = me === 'ainara' ? 'mikel' : 'ainara';
-  items = cleanItems(store.get(me + '.items', {}));
+  items = cleanItems(store.get(me + '.items', {})); MiDia.seed();
   cfg = Object.assign({ remind: '18:00', sharePulse: false, planner: me === 'ainara', theme: me === 'ainara' ? 'cuaderno' : 'clara' }, store.get(me + '.cfg', {}));
   /* El cuaderno trae su propio aspecto: se pone una vez, y después manda lo que se elija en Ajustes */
   if (me === 'ainara' && !cfg.cuaderno) { cfg.cuaderno = true; cfg.theme = 'cuaderno'; saveCfg(); }
